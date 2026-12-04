@@ -1902,7 +1902,7 @@
             });
         }
 
-        function enableAutoWordPagination(area, secKey) {
+      function enableAutoWordPagination(area, secKey) {
             if (!area || area.dataset.autoPageEnabled === 'true') return;
             area.dataset.autoPageEnabled = 'true';
             area.dataset.autoPageKey = secKey;
@@ -1910,41 +1910,26 @@
             area.querySelectorAll('.free-position-text').forEach(bindFreeTextEnterHandler);
 
             let timer = null;
-            const schedule = () => {
+            const schedule = (delay = 400) => {
                 clearTimeout(timer);
-                timer = setTimeout(() => splitEditorOverflow(area, secKey), 220);
+                timer = setTimeout(() => {
+                    requestAnimationFrame(() => splitEditorOverflow(area, secKey));
+                }, delay);
             };
-            area.addEventListener('input', schedule);
+
+            area.addEventListener('input', () => schedule(400));
             area.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Delete') {
-                    setTimeout(() => splitEditorOverflow(area, secKey), 30);
+                    schedule(150);
                 }
             });
             area.addEventListener('paste', () => {
                 setTimeout(() => {
                     enhanceEditorImages(area);
-                    schedule();
-                }, 40);
+                    area.querySelectorAll('.free-position-text').forEach(bindFreeTextEnterHandler);
+                    schedule(250);
+                }, 80);
             });
-
-            const imageObserver = new MutationObserver((mutations) => {
-                let hasNewImage = false;
-                area.querySelectorAll('.free-position-text').forEach(bindFreeTextEnterHandler);
-                for (const mutation of mutations) {
-                    if (mutation.type === 'childList') {
-                        for (const node of mutation.addedNodes) {
-                            if (node.nodeType === 1 && (node.matches?.('img') || node.querySelector?.('img'))) {
-                                hasNewImage = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if (hasNewImage) {
-                    setTimeout(() => enhanceEditorImages(area), 30);
-                }
-            });
-            imageObserver.observe(area, { childList: true, subtree: true });
         }
 
         function splitEditorOverflow(area, secKey) {
