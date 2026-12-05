@@ -3679,7 +3679,13 @@
             toast.className = 'bg-brand-tealDark text-white border-l-4 border-brand-gold px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 pointer-events-auto';
             toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-brand-gold shrink-0"></i><span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-            lucide.createIcons();
+           if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                try {
+                    lucide.createIcons({ nodes: [toast] });
+                } catch (_) {
+                    lucide.createIcons();
+                }
+            }
             setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s ease'; setTimeout(() => toast.remove(), 300); }, 3200);
         }
 
