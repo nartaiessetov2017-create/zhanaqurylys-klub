@@ -62,21 +62,24 @@
         .word-page-badge { display: flex; align-items: center; justify-content: space-between; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 6px; padding: 0 4px; }
         .a4-word-sheet {
             width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #ffffff; color: #000000;
-            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16); border: 1px solid #cbd5e1; padding: 18mm 18mm 20mm 22mm;
-            box-sizing: border-box; font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; position: relative;
+            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16); border: 1px solid #cbd5e1; padding: 20mm;
+            box-sizing: border-box; font-family: "Times New Roman", Times, serif; font-size: 14pt; line-height: 1.23; position: relative;
         }
         .a4-word-sheet:has([data-a4-margin="0"]) { padding: 0; }
         .a4-word-sheet:has([data-a4-margin="0"]) .rich-editor-area { min-height: 297mm; }
+        .a4-word-sheet > .rich-doc-display, .a4-word-sheet > .rich-editor-area {
+            width: 112mm; max-width: 100%; margin-left: auto; margin-right: auto;
+        }
         .a4-word-continuous {
             background-color: #ffffff;
             background-image: repeating-linear-gradient(to bottom, #ffffff 0mm, #ffffff 296.5mm, #e2e8f0 296.5mm, #cbd5e1 297mm);
         }
         .rich-doc-display, .rich-editor-area {
-            font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; color: #000000; outline: none; word-wrap: break-word; position: relative;
+            font-family: "Times New Roman", Times, serif; font-size: 14pt; line-height: 1.23; color: #000000; outline: none; word-wrap: break-word; position: relative;
         }
         .rich-editor-area[data-auto-page="true"] {
-            height: 255mm;
-            max-height: 255mm;
+            height: 257mm;
+            max-height: 257mm;
             overflow: hidden;
         }
         .rich-editor-area[data-auto-page="true"]:has(.movable-table-wrap.table-free-positioned) { overflow: visible !important; }
@@ -90,7 +93,7 @@
             z-index: 5;
             white-space: pre-wrap;
             outline: none;
-            line-height: 1.45;
+            line-height: 1.23;
             cursor: text;
         }
         .rich-editor-area .free-position-text:empty::before {
@@ -183,9 +186,9 @@
             #printable-area .word-pages-workspace, #printable-area .docx-exact-container, #printable-area .docx-wrapper { display: block !important; width: 100% !important; padding: 0 !important; margin: 0 !important; background: #ffffff !important; }
             #printable-area .word-page-wrapper { max-width: none !important; width: 210mm !important; margin: 0 auto !important; page-break-after: always; break-after: page; }
             #printable-area .word-page-wrapper:last-child { page-break-after: auto; break-after: auto; }
-            #printable-area .a4-word-sheet, #printable-area .docx-wrapper > section.docx { box-shadow: none !important; border: none !important; max-width: none !important; width: 210mm !important; min-height: 297mm !important; height: 297mm !important; box-sizing: border-box !important; margin: 0 !important; padding: 18mm 18mm 20mm 22mm !important; background: #ffffff !important; background-image: none !important; overflow: hidden !important; }
+            #printable-area .a4-word-sheet, #printable-area .docx-wrapper > section.docx { box-shadow: none !important; border: none !important; max-width: none !important; width: 210mm !important; min-height: 297mm !important; height: 297mm !important; box-sizing: border-box !important; margin: 0 !important; padding: 20mm !important; background: #ffffff !important; background-image: none !important; overflow: hidden !important; }
             #printable-area .a4-word-sheet:has([data-a4-margin="0"]) { padding: 0 !important; }
-            #printable-area .rich-editor-area, #printable-area .rich-doc-display { height: 255mm !important; min-height: 255mm !important; max-height: 255mm !important; overflow: visible !important; position: relative !important; }
+            #printable-area .rich-editor-area, #printable-area .rich-doc-display { height: 257mm !important; min-height: 257mm !important; max-height: 257mm !important; overflow: visible !important; position: relative !important; }
             #printable-area .a4-word-sheet:has([data-a4-margin="0"]) .rich-editor-area { height: 297mm !important; min-height: 297mm !important; max-height: 297mm !important; }
             #printable-area .free-position-text { position: absolute !important; z-index: 5 !important; }
             .img-move-toolbar, .img-resize-handle, .no-print, .word-page-badge { display: none !important; }
@@ -201,7 +204,7 @@
             #printable-area .resizable-img-box.selected img,
             #printable-area .resizable-img-box:hover img { outline: none !important; outline-offset: 0 !important; }
             #printable-area img { display: block !important; max-width: 100% !important; height: auto !important; break-inside: avoid; page-break-inside: avoid; }
-            #printable-area .full-page-print-image { position: absolute !important; left: -22mm !important; top: -18mm !important; width: 210mm !important; height: 297mm !important; max-width: none !important; object-fit: fill !important; z-index: 0 !important; }
+            #printable-area .full-page-print-image { position: absolute !important; left: -49mm !important; top: -20mm !important; width: 210mm !important; height: 297mm !important; max-width: none !important; object-fit: fill !important; z-index: 0 !important; }
             #printable-area .mtb-landscape-sheet { box-shadow: none !important; border: none !important; max-width: none !important; width: 100% !important; min-height: auto !important; padding: 6mm !important; }
         }
     </style>
@@ -475,11 +478,11 @@
                             <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 shadow-sm">
                                 <div>
                                     <div class="text-xs font-extrabold text-brand-teal">Ақ парақтың жазу өрісі / жиектері</div>
-                                    <div data-page-margin-status="info-collection" class="text-[11px] font-semibold text-slate-600">Стандартты жиек: үсті 18, оң жағы 18, асты 20, сол жағы 22 мм</div>
+                                    <div data-page-margin-status="info-collection" class="text-[11px] font-semibold text-slate-600">Стандартты жиек: барлық жағы 20 мм</div>
                                 </div>
                                 <div class="flex w-full sm:w-auto flex-1 items-center gap-2">
-                                    <input type="range" min="0" max="30" step="1" value="18" aria-label="Барлық жиектің өлшемі, миллиметр" data-page-margin-slider="info-collection" oninput="setEditorPageMargins('info-collection', this.value)" class="min-w-[120px] flex-1 accent-brand-teal cursor-pointer">
-                                    <span data-page-margin-value="info-collection" class="min-w-[42px] text-right text-xs font-extrabold text-brand-teal">18 мм</span>
+                                    <input type="range" min="0" max="30" step="1" value="20" aria-label="Барлық жиектің өлшемі, миллиметр" data-page-margin-slider="info-collection" oninput="setEditorPageMargins('info-collection', this.value)" class="min-w-[120px] flex-1 accent-brand-teal cursor-pointer">
+                                    <span data-page-margin-value="info-collection" class="min-w-[42px] text-right text-xs font-extrabold text-brand-teal">20 мм</span>
                                     <button type="button" data-page-margin-reset="info-collection" onclick="resetEditorPageMargins('info-collection')" class="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">Әдепкі</button>
                                 </div>
                             </div>
@@ -1775,8 +1778,8 @@
                 box.classList.add('full-page-image');
                 box.style.position = 'absolute';
                 const margin = getA4PageMargin(box.closest('.a4-word-sheet'));
-                box.style.left = getFullPageMarginPosition(margin === null ? 22 : margin, box.dataset.fullPageOffsetX);
-                box.style.top = getFullPageMarginPosition(margin === null ? 18 : margin, box.dataset.fullPageOffsetY);
+                box.style.left = getFullPageMarginPosition(49, box.dataset.fullPageOffsetX);
+                box.style.top = getFullPageMarginPosition(margin === null ? 20 : margin, box.dataset.fullPageOffsetY);
                 box.style.width = '210mm';
                 box.style.height = '297mm';
                 box.style.maxWidth = 'none';
@@ -1851,6 +1854,11 @@
                     }, { once: true });
                 }
                 if (fullPageOnPaste) setImageFullPage(box, true);
+            });
+            Array.from(containerEl.querySelectorAll('.resizable-img-box.full-page-image')).forEach(box => {
+                const margin = getA4PageMargin(box.closest('.a4-word-sheet'));
+                box.style.left = getFullPageMarginPosition(49, box.dataset.fullPageOffsetX);
+                box.style.top = getFullPageMarginPosition(margin === null ? 20 : margin, box.dataset.fullPageOffsetY);
             });
             enhanceEditorTables(containerEl);
         }
@@ -2254,8 +2262,8 @@
             if (handle) { activeDragState = { mode: 'resize', dir: handle.dataset.dir, box, editorArea, startX: e.clientX, startWidth: box.offsetWidth }; return; }
             if (box.classList.contains('full-page-image')) {
                 const pageMargin = getA4PageMargin(box.closest('.a4-word-sheet'));
-                const leftMargin = pageMargin === null ? 22 : pageMargin;
-                const topMargin = pageMargin === null ? 18 : pageMargin;
+                const leftMargin = 49;
+                const topMargin = pageMargin === null ? 20 : pageMargin;
                 activeDragState = {
                     mode: 'move-fullpage',
                     box,
@@ -2388,11 +2396,11 @@
                                 <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 shadow-sm">
                                     <div>
                                         <div class="text-xs font-extrabold text-brand-teal">Ақ парақтың жазу өрісі / жиектері</div>
-                                        <div data-page-margin-status="${sec.key}" class="text-[11px] font-semibold text-slate-600">Стандартты жиек: үсті 18, оң жағы 18, асты 20, сол жағы 22 мм</div>
+                                        <div data-page-margin-status="${sec.key}" class="text-[11px] font-semibold text-slate-600">Стандартты жиек: барлық жағы 20 мм</div>
                                     </div>
                                     <div class="flex w-full sm:w-auto flex-1 items-center gap-2">
-                                        <input type="range" min="0" max="30" step="1" value="18" aria-label="Барлық жиектің өлшемі, миллиметр" data-page-margin-slider="${sec.key}" oninput="setEditorPageMargins('${sec.key}', this.value)" class="min-w-[120px] flex-1 accent-brand-teal cursor-pointer">
-                                        <span data-page-margin-value="${sec.key}" class="min-w-[42px] text-right text-xs font-extrabold text-brand-teal">18 мм</span>
+                                        <input type="range" min="0" max="30" step="1" value="20" aria-label="Барлық жиектің өлшемі, миллиметр" data-page-margin-slider="${sec.key}" oninput="setEditorPageMargins('${sec.key}', this.value)" class="min-w-[120px] flex-1 accent-brand-teal cursor-pointer">
+                                        <span data-page-margin-value="${sec.key}" class="min-w-[42px] text-right text-xs font-extrabold text-brand-teal">20 мм</span>
                                         <button type="button" data-page-margin-reset="${sec.key}" onclick="resetEditorPageMargins('${sec.key}')" class="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">Әдепкі</button>
                                     </div>
                                 </div>
@@ -2400,7 +2408,7 @@
                             <div id="editor-pages-container-${sec.key}" class="word-pages-workspace w-full">
                                 <div class="word-page-wrapper" data-page-index="1">
                                     <div class="word-page-badge"><span>1-бет (A4 форматы)</span><span>210 × 297 мм</span></div>
-                                    <div class="a4-word-sheet a4-word-continuous border-2 border-brand-teal/70 shadow-xl"><div id="editor-${sec.key}" contenteditable="true" class="rich-editor-area min-h-[255mm]"></div></div>
+                                    <div class="a4-word-sheet a4-word-continuous border-2 border-brand-teal/70 shadow-xl"><div id="editor-${sec.key}" contenteditable="true" class="rich-editor-area min-h-[257mm]"></div></div>
                                 </div>
                             </div>
                             <button type="button" onclick="appendNewWordPageInEditor('${sec.key}')" class="px-5 py-2.5 rounded-xl bg-white hover:bg-brand-cream text-brand-teal border-2 border-dashed border-brand-teal text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow cursor-pointer transition">
@@ -2424,7 +2432,7 @@
             if (options.createdByPaste) wrapper.dataset.createdByPaste = 'true';
             wrapper.innerHTML = `
                 <div class="word-page-badge"><span>${pageNum}-бет (A4 форматы)</span><button type="button" onclick="removeWordPageWrapper(this, '${secKey}')" class="text-rose-600 hover:underline font-bold cursor-pointer">Бетті өшіру</button></div>
-                <div class="a4-word-sheet border-2 border-brand-teal/70 shadow-xl"><div contenteditable="true" class="rich-editor-area min-h-[255mm]"><div><br></div></div></div>
+                <div class="a4-word-sheet border-2 border-brand-teal/70 shadow-xl"><div contenteditable="true" class="rich-editor-area min-h-[257mm]"><div><br></div></div></div>
             `;
             container.appendChild(wrapper);
             const area = wrapper.querySelector('.rich-editor-area');
@@ -2476,6 +2484,10 @@
             clonedImg.style.position = 'relative';
             clonedImg.style.left = box.style.left || '0';
             clonedImg.style.top = box.style.top || '0';
+            if (box.classList.contains('full-page-image')) {
+                clonedImg.style.setProperty('left', box.style.left || '-49mm', 'important');
+                clonedImg.style.setProperty('top', box.style.top || '-20mm', 'important');
+            }
             return clonedImg;
         }
 
@@ -2508,7 +2520,7 @@
             container.innerHTML = list.map((pageHtml, idx) => `
                 <div class="word-page-wrapper" data-page-index="${idx + 1}">
                     <div class="word-page-badge"><span>${idx + 1}-бет (A4 форматы)</span>${idx === 0 ? '<span>210 × 297 мм</span>' : `<button type="button" onclick="removeWordPageWrapper(this, '${secKey}')" class="text-rose-600 hover:underline font-bold cursor-pointer">Бетті өшіру</button>`}</div>
-                    <div class="a4-word-sheet a4-word-continuous border-2 border-brand-teal/70 shadow-xl"><div ${idx === 0 ? `id="editor-${secKey}"` : ''} contenteditable="true" class="rich-editor-area min-h-[255mm]">${formatDocContentForEditor(pageHtml)}</div></div>
+                    <div class="a4-word-sheet a4-word-continuous border-2 border-brand-teal/70 shadow-xl"><div ${idx === 0 ? `id="editor-${secKey}"` : ''} contenteditable="true" class="rich-editor-area min-h-[257mm]">${formatDocContentForEditor(pageHtml)}</div></div>
                 </div>
             `).join('');
             container.querySelectorAll('.rich-editor-area').forEach(area => {
@@ -3154,8 +3166,8 @@
                 marker.setAttribute('data-a4-margin', String(marginMm));
                 markers.forEach(duplicate => duplicate.remove());
             }
-            const leftMargin = marginMm === null ? 22 : marginMm;
-            const topMargin = marginMm === null ? 18 : marginMm;
+            const leftMargin = 49;
+            const topMargin = marginMm === null ? 20 : marginMm;
             sheet.querySelectorAll('.resizable-img-box.full-page-image').forEach(box => {
                 box.style.left = getFullPageMarginPosition(leftMargin, box.dataset.fullPageOffsetX);
                 box.style.top = getFullPageMarginPosition(topMargin, box.dataset.fullPageOffsetY);
@@ -3171,7 +3183,7 @@
             const margins = sheets.map(getA4PageMargin);
             const allDefault = margins.length > 0 && margins.every(margin => margin === null);
             const sameCustomMargin = margins.length > 0 && margins[0] !== null && margins.every(margin => margin === margins[0]);
-            const sliderValue = sameCustomMargin ? margins[0] : 18;
+            const sliderValue = sameCustomMargin ? margins[0] : 20;
             container.ownerDocument.querySelectorAll(`[data-page-margin-slider="${sectionKey}"]`).forEach(slider => {
                 slider.value = String(sliderValue);
             });
@@ -3184,7 +3196,7 @@
                 button.classList.toggle('cursor-not-allowed', allDefault);
             });
             const statusText = allDefault
-                ? 'Стандартты жиек: үсті 18, оң жағы 18, асты 20, сол жағы 22 мм'
+                ? 'Стандартты жиек: барлық жағы 20 мм'
                 : sameCustomMargin
                     ? `Барлық жиек: ${sliderValue} мм`
                     : 'Парақтардағы жиек өлшемдері әртүрлі';
@@ -3361,9 +3373,11 @@
         function downloadWordHtml(innerHtml, filename, isLandscape = false) {
             const cleanBody = sanitizeHtmlForWordExport(innerHtml);
             const pageCss = isLandscape
-                ? '@page Section1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.2cm 1.2cm 1.2cm 1.2cm; } div.Section1 { page: Section1; }'
-                : '@page Section1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.8cm 1.8cm 1.8cm 2.2cm; } div.Section1 { page: Section1; }';
-            const docSource = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title><style>${pageCss}body { font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; color: #000000; }table { border-collapse: collapse; width: 100%; }td, th { border: 1pt solid #000000; padding: 5pt 7pt; vertical-align: top; }p, div { margin: 0 0 6pt 0; }img { max-width: 100%; height: auto; }</style></head><body><div class="Section1">${cleanBody}</div></body></html>`;
+                ? '@page Section1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.2cm; } div.Section1 { page: Section1; }'
+                : '@page Section1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2cm; } div.Section1 { page: Section1; width: 112mm; margin: 0 auto; }';
+            const bodyMetrics = isLandscape ? 'font-size: 13.5pt; line-height: 1.45;' : 'font-size: 14pt; line-height: 1.23;';
+            const blockSpacing = isLandscape ? 'margin: 0 0 6pt 0;' : 'margin: 0;';
+            const docSource = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title><style>${pageCss}body { font-family: "Times New Roman", Times, serif; ${bodyMetrics} color: #000000; }table { border-collapse: collapse; width: 100%; }td, th { border: 1pt solid #000000; padding: 5pt 7pt; vertical-align: top; }p, div { ${blockSpacing} }img { max-width: 100%; height: auto; }</style></head><body><div class="Section1">${cleanBody}</div></body></html>`;
             const blob = new Blob(['\ufeff', docSource], { type: 'application/msword;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -4404,7 +4418,7 @@
                 <div class="word-page-wrapper" data-page-index="${idx + 1}">
                     <div class="word-page-badge"><span>${idx + 1}-бет (A4 форматы)</span>${idx === 0 ? '<span>210 × 297 мм</span>' : `<button type="button" onclick="removeInfoCollectionPage(this)" class="text-rose-600 hover:underline font-bold cursor-pointer">Бетті өшіру</button>`}</div>
                     <div class="a4-word-sheet a4-word-continuous border-2 border-brand-teal/70 shadow-xl">
-                        <div contenteditable="true" class="rich-editor-area min-h-[255mm]">${formatDocContentForEditor(html)}</div>
+                        <div contenteditable="true" class="rich-editor-area min-h-[257mm]">${formatDocContentForEditor(html)}</div>
                     </div>
                 </div>
             `).join('') + `
@@ -4430,7 +4444,7 @@
             wrapper.dataset.pageIndex = String(pageNum);
             wrapper.innerHTML = `
                 <div class="word-page-badge"><span>${pageNum}-бет (A4 форматы)</span><button type="button" onclick="removeInfoCollectionPage(this)" class="text-rose-600 hover:underline font-bold cursor-pointer">Бетті өшіру</button></div>
-                <div class="a4-word-sheet border-2 border-brand-teal/70 shadow-xl"><div contenteditable="true" class="rich-editor-area min-h-[255mm]"><div><br></div></div></div>
+                <div class="a4-word-sheet border-2 border-brand-teal/70 shadow-xl"><div contenteditable="true" class="rich-editor-area min-h-[257mm]"><div><br></div></div></div>
             `;
             container.insertBefore(wrapper, addButton);
             const area = wrapper.querySelector('.rich-editor-area');
