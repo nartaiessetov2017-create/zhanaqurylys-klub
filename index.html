@@ -1542,6 +1542,86 @@
             return template.innerHTML;
         }
 
+        function insertPastedRichContent(area, htmlText) {
+            if (!area) return;
+            area.dataset.pasteInProgress = 'true';
+            let cleanHtml = sanitizeRichHtml(htmlText || '');
+            if (!cleanHtml.trim()) cleanHtml = '<br>';
+            if (cleanHtml.length > 1500000) {
+                const plain = area.ownerDocument.createElement('div');
+                plain.textContent = String(htmlText || '').replace(/<[^>]*>/g, ' ');
+                cleanHtml = sanitizeRichHtml(plain.textContent);
+            }
+
+            const template = document.createElement('template');
+            template.innerHTML = cleanHtml;
+            const nodes = Array.from(template.content.childNodes);
+            if (!nodes.length) nodes.push(document.createTextNode(cleanHtml));
+
+            const selection = window.getSelection();
+            let range = null;
+            if (selection && selection.rangeCount > 0) {
+                const candidate = selection.getRangeAt(0);
+                if (area.contains(candidate.commonAncestorContainer) || candidate.commonAncestorContainer === area) range = candidate;
+            }
+            if (!range) {
+                range = document.createRange();
+                range.selectNodeContents(area);
+                range.collapse(false);
+            }
+            range.deleteContents();
+
+            let index = 0;
+            const insertBatch = () => {
+                const batchSize = 12;
+                const fragment = document.createDocumentFragment();
+                const batch = nodes.slice(index, index + batchSize);
+                batch.forEach(node => fragment.appendChild(node));
+                index += batch.length;
+                if (!fragment.childNodes.length) return;
+                range.insertNode(fragment);
+                range.collapse(false);
+                if (index < nodes.length) {
+                    requestAnimationFrame(insertBatch);
+                } else {
+                    enhanceEditorImages(area);
+                    area.dataset.pasteInProgress = 'false';
+                    const container = area.closest('[id^="editor-pages-container-"]');
+                    const secKey = container ? container.id.replace('editor-pages-container-', '') : (area.id === 'mtb-main-editor' ? 'mtb' : '');
+                    if (secKey && secKey !== 'mtb') setTimeout(() => splitEditorOverflow(area, secKey), 300);
+                }
+            };
+            requestAnimationFrame(insertBatch);
+        }
+
+        function handleSafeRichPaste(e) {
+            const area = e.target && e.target.closest ? e.target.closest('.rich-editor-area') : null;
+            if (!area) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const clipboard = e.clipboardData;
+            if (!clipboard) return;
+
+            const imageItem = Array.from(clipboard.items || []).find(item => item.type && item.type.indexOf('image/') === 0);
+            if (imageItem) {
+                const file = imageItem.getAsFile();
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = evt => {
+                        const box = createResizableImageWrapper(evt.target.result, 320);
+                        insertPastedRichContent(area, box.outerHTML);
+                    };
+                    reader.readAsDataURL(file);
+                }
+                return;
+            }
+
+            const htmlText = clipboard.getData('text/html');
+            const plainText = clipboard.getData('text/plain');
+            insertPastedRichContent(area, htmlText || plainText);
+        }
+
         // ==================== СУРЕТТЕРДІ ЖЫЛЖЫТУ ЖӘНЕ КІШІРЕЙТУ ====================
         function createResizableImageWrapper(imgSrc, widthPx = 360) {
             const box = document.createElement('div');
@@ -1933,6 +2013,7 @@
         }
 
         function splitEditorOverflow(area, secKey) {
+            if (!area || area.dataset.pasteInProgress === 'true') return;
             if (!area || area.scrollHeight <= area.clientHeight) return;
 
             appendNewWordPageInEditor(secKey);
@@ -1944,9 +2025,11 @@
 
             const overflowNodes = [];
             const nodes = Array.from(area.childNodes);
-            for (let i = nodes.length - 1; i >= 0 && area.scrollHeight > area.clientHeight; i--) {
+            let moved = 0;
+            for (let i = nodes.length - 1; i >= 0 && area.scrollHeight > area.clientHeight && moved < 8; i--) {
                 overflowNodes.unshift(nodes[i]);
                 area.removeChild(nodes[i]);
+                moved++;
             }
 
             if (overflowNodes.length) {
@@ -1961,7 +2044,7 @@
             enableAutoWordPagination(nextArea, secKey);
             nextArea.focus();
             placeSelectionAtEnd(nextArea);
-            splitEditorOverflow(nextArea, secKey);
+            requestAnimationFrame(() => splitEditorOverflow(nextArea, secKey));
         }
 
         function getCleanPrintableOrWordHtml(secKey) {
@@ -2107,6 +2190,11 @@
             if (!ensureAdminAccess()) return;
             const file = e.target.files[0];
             if (!file || !currentEventId) return;
+            if (file.size > 20 * 1024 * 1024) {
+                showToast("Файл тым үлкен (20 МБ-тан аспауы керек). Құжатты қысқартып жүктеңіз.");
+                e.target.value = '';
+                return;
+            }
             const ev = eventsData.find(item => item.id === currentEventId);
             if (!ev) return;
             const fileName = file.name;
@@ -2961,6 +3049,11 @@
             if (!ensureAdminAccess()) return;
             const file = e.target.files[0];
             if (!file) return;
+            if (file.size > 20 * 1024 * 1024) {
+                showToast("Файл тым үлкен (20 МБ-тан аспауы керек).");
+                e.target.value = '';
+                return;
+            }
             const ext = file.name.split('.').pop().toLowerCase();
             try {
                 let htmlContent = '';
@@ -3486,6 +3579,11 @@
             if (!ensureAdminAccess()) return;
             const file = e.target.files[0];
             if (!file) return;
+            if (file.size > 20 * 1024 * 1024) {
+                showToast("Файл тым үлкен (20 МБ-тан аспауы керек).");
+                e.target.value = '';
+                return;
+            }
             const ext = file.name.split('.').pop().toLowerCase();
             try {
                 let html = '';
@@ -3714,6 +3812,7 @@
             eventsData = DEFAULT_EVENTS.map(ev => ({ ...ev, originalTitle: ev.title }));
             buildCleanWordSectionsDOM();
             initAllRichToolbars();
+            document.addEventListener('paste', handleSafeRichPaste, true);
             const infoToolbar = document.getElementById('info-collection-toolbar-slot');
             if (infoToolbar) infoToolbar.innerHTML = buildWordToolbarHTML('info-collection');
             updateMonthOptions();
