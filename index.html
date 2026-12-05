@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Жаңақұрылыс ауылдық клубы коммуналдық мемлекеттік қазыналық кәсіпорны — Құжаттар мен Үйірмелер Базасы</title>
-    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=VNFt1hUJq5S58RaGZwooI-huHSuRjwAKoBxrZE2266WS001Nzqsi2v7HlX0aKVub9bDSeGxfTDcktgke6rK-4qNm01wE7hs-TsLsExphT_Y" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=UMTKPqtE16-2welfcU27Qglhtv_BfFiknRB-oR3bx-2WdAK0ZZ-AFKPNtIeLUQOK-GK7nP6hEpCFmM0v9-G0afhOfMh71yEpxK-RhOBahOc" charset="UTF-8"></script><script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=VNFt1hUJq5S58RaGZwooI-huHSuRjwAKoBxrZE2266WS001Nzqsi2v7HlX0aKVub9bDSeGxfTDcktgke6rK-4qNm01wE7hs-TsLsExphT_Y" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
        const SUPABASE_URL = "https://jcffsuyihvsylujqxlzv.supabase.co";
        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjZmZzdXlpaHZzeWx1anF4bHp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk5NTQsImV4cCI6MjExMTk2NTk1NH0.gFxz0RhQywpQPzb1q2sPVDZ61S1ZoIbF6JK1fpDQLYU";
@@ -1483,94 +1483,128 @@
             return true;
         }
 
+        let activeBaseSync = null;
+
         async function syncAllFromSupabase(showNotify = false) {
-            if (!sb) return;
-            try {
-                const { data, error } = await sb.from('documents').select('*').order('created_at', { ascending: true });
-                let rows = data;
-                if (error) {
-                    const fallback = await sb.from('documents').select('*');
-                    if (fallback.error) {
-                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + fallback.error.message);
-                        return;
-                    }
-                    rows = fallback.data;
-                }
-                rows = rows || [];
-
-   const mergedMap = new Map();
-                DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
-                rows.filter(r => r.category === 'annual_event' || r.category === 'annual-plan').forEach(row => {
-                    const c = row.content || {};
-                    const evId = Number(c.id || row.id);
-                    if (evId) {
-                        const existing = mergedMap.get(evId) || {};
-                        mergedMap.set(evId, { ...existing, ...c, title: c.title || row.title || existing.title, id: evId, _supaRowId: row.id });
-                    }
-                });
-                eventsData = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
-
-                const mtbRows = rows.filter(r => r.category === 'mtb_passport');
-                if (mtbRows.length > 0) {
-                    const latestMtb = mtbRows[mtbRows.length - 1];
-                    currentMtbRowId = latestMtb.id;
-                    if (latestMtb.content && latestMtb.content.html) currentMtbHtml = latestMtb.content.html;
-                }
-
-                const fbRows = rows.filter(r => r.category === 'facebook_link');
-                if (fbRows.length > 0) {
-                    const latestFb = fbRows[fbRows.length - 1];
-                    currentFbRowId = latestFb.id;
-                    if (latestFb.content) {
-                        if (latestFb.content.url) currentFbUrl = latestFb.content.url;
-                        if (latestFb.content.photoUrl) currentFbPhotoUrl = latestFb.content.photoUrl;
-                    }
-                }
-                const infoCollectionRows = rows.filter(r => r.category === 'info_collection');
-                if (infoCollectionRows.length) {
-                    const latest = infoCollectionRows[infoCollectionRows.length - 1];
-                    infoCollectionRowId = latest.id;
-                    infoCollectionOverridePages = Array.isArray(latest.content?.pages) ? latest.content.pages : null;
-                } else {
-                    infoCollectionOverridePages = null;
-                    infoCollectionRowId = null;
-                }
-                applyFacebookPageUI();
-
-                cloudPdfCache = { club: [], staff: [], paid: [], annualPlan: [] };
-                rows.slice().reverse().forEach(row => {
-                    const item = { id: String(row.id), ...(row.content || {}), docTitle: row.title };
-                    if (row.category === 'club_pdf') cloudPdfCache.club.push(item);
-                    if (row.category === 'staff_pdf') cloudPdfCache.staff.push(item);
-                    if (row.category === 'paid_pdf') cloudPdfCache.paid.push(item);
-                    if (row.category === 'annual_plan_pdf') cloudPdfCache.annualPlan.push(item);
-                });
-
-                updateCloudClubCounts();
-                updateCloudStaffCounts();
-                renderQuartersSelector();
-                const searchVal = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
-                if (searchVal) renderSearchResults(searchVal);
-                else renderQuarterMonths(activeQuarter);
-
-                renderMtbMainView();
-                renderPaidServiceDocs();
-                renderAnnualPlanPdf();
-                renderInfoCollection();
-
-                const docModalOpen = currentEventId && !document.getElementById('document-modal')?.classList.contains('hidden');
-        if (docModalOpen) {
-            const activeEv = eventsData.find(e => e.id === currentEventId);
-            if (activeEv) {
-                await renderSingleCleanSection(activeEv, currentDocTab);
-                updateTabDots(activeEv);
+            if (!sb) {
+                if (showNotify) showToast("Базаға қосылу модулі жүктелмеді. Интернет байланысын тексеріп, бетті қайта ашыңыз.");
+                return false;
             }
-        }
-                if (showNotify) showToast("Барлық құжаттар ортақ базадан жаңартылды!");
-            } catch (err) {
-                console.error("Синхрондау қатесі:", err);
-                if (showNotify) showToast("Базадан дерек алу кезінде қате шықты.");
+
+            let request = activeBaseSync;
+            if (!request) {
+                request = { promise: null, notified: false };
+                activeBaseSync = request;
+                request.promise = (async () => {
+                    try {
+                        const fetchDocuments = async () => {
+                            let lastErrorMessage = '';
+                            for (let attempt = 0; attempt < 2; attempt++) {
+                                const ordered = await sb.from('documents').select('*').order('created_at', { ascending: true });
+                                if (!ordered.error && Array.isArray(ordered.data)) return ordered.data;
+
+                                const fallback = await sb.from('documents').select('*');
+                                if (!fallback.error && Array.isArray(fallback.data)) {
+                                    if (ordered.error) console.warn("Құжаттарды сұрыптаусыз жүктеу қолданылды:", ordered.error.message);
+                                    return fallback.data;
+                                }
+
+                                const orderError = ordered.error?.message || "База күткен тізім пішімін қайтармады.";
+                                const fallbackError = fallback.error?.message || "Сұрыптаусыз сұрау тізім қайтармады.";
+                                lastErrorMessage = `${orderError} Қайта сұрау: ${fallbackError}`;
+                                if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 400));
+                            }
+                            throw new Error(lastErrorMessage || "Құжаттарды базадан жүктеу мүмкін болмады.");
+                        };
+
+                        const rows = await fetchDocuments();
+                        const mergedMap = new Map();
+                        DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
+                        rows.filter(r => r.category === 'annual_event' || r.category === 'annual-plan').forEach(row => {
+                            const c = row.content || {};
+                            const evId = Number(c.id || row.id);
+                            if (evId) {
+                                const existing = mergedMap.get(evId) || {};
+                                mergedMap.set(evId, { ...existing, ...c, title: c.title || row.title || existing.title, id: evId, _supaRowId: row.id });
+                            }
+                        });
+                        eventsData = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
+
+                        const mtbRows = rows.filter(r => r.category === 'mtb_passport');
+                        if (mtbRows.length > 0) {
+                            const latestMtb = mtbRows[mtbRows.length - 1];
+                            currentMtbRowId = latestMtb.id;
+                            if (latestMtb.content && latestMtb.content.html) currentMtbHtml = latestMtb.content.html;
+                        }
+
+                        const fbRows = rows.filter(r => r.category === 'facebook_link');
+                        if (fbRows.length > 0) {
+                            const latestFb = fbRows[fbRows.length - 1];
+                            currentFbRowId = latestFb.id;
+                            if (latestFb.content) {
+                                if (latestFb.content.url) currentFbUrl = latestFb.content.url;
+                                if (latestFb.content.photoUrl) currentFbPhotoUrl = latestFb.content.photoUrl;
+                            }
+                        }
+                        const infoCollectionRows = rows.filter(r => r.category === 'info_collection');
+                        if (infoCollectionRows.length) {
+                            const latest = infoCollectionRows[infoCollectionRows.length - 1];
+                            infoCollectionRowId = latest.id;
+                            infoCollectionOverridePages = Array.isArray(latest.content?.pages) ? latest.content.pages : null;
+                        } else {
+                            infoCollectionOverridePages = null;
+                            infoCollectionRowId = null;
+                        }
+                        applyFacebookPageUI();
+
+                        cloudPdfCache = { club: [], staff: [], paid: [], annualPlan: [] };
+                        rows.slice().reverse().forEach(row => {
+                            const item = { id: String(row.id), ...(row.content || {}), docTitle: row.title };
+                            if (row.category === 'club_pdf') cloudPdfCache.club.push(item);
+                            if (row.category === 'staff_pdf') cloudPdfCache.staff.push(item);
+                            if (row.category === 'paid_pdf') cloudPdfCache.paid.push(item);
+                            if (row.category === 'annual_plan_pdf') cloudPdfCache.annualPlan.push(item);
+                        });
+
+                        updateCloudClubCounts();
+                        updateCloudStaffCounts();
+                        renderQuartersSelector();
+                        const searchVal = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+                        if (searchVal) renderSearchResults(searchVal);
+                        else renderQuarterMonths(activeQuarter);
+
+                        renderMtbMainView();
+                        renderPaidServiceDocs();
+                        renderAnnualPlanPdf();
+                        renderInfoCollection();
+
+                        const documentModal = document.getElementById('document-modal');
+                        const docModalOpen = Boolean(currentEventId && documentModal && !documentModal.classList.contains('hidden'));
+                        if (docModalOpen) {
+                            const activeEv = eventsData.find(e => e.id === currentEventId);
+                            if (activeEv) {
+                                await renderSingleCleanSection(activeEv, currentDocTab);
+                                updateTabDots(activeEv);
+                            }
+                        }
+                        return { ok: true, message: '' };
+                    } catch (err) {
+                        const message = err instanceof Error ? err.message : String(err);
+                        console.error("Синхрондау қатесі:", err);
+                        return { ok: false, message };
+                    }
+                })();
             }
+
+            const result = await request.promise;
+            if (showNotify && !request.notified) {
+                showToast(result.ok
+                    ? "Барлық құжаттар ортақ базадан жаңартылды!"
+                    : `Базаны жаңарту қатесі: ${result.message}`);
+                request.notified = true;
+            }
+            if (activeBaseSync === request) activeBaseSync = null;
+            return result.ok;
         }
 
         function normalizePastedWordHtml(htmlOrText) {
