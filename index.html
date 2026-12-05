@@ -2541,6 +2541,81 @@
             return range.getBoundingClientRect().bottom;
         }
 
+        function splitTextNodeAtPageBoundary(node, usableBottom) {
+            if (!(node instanceof Element) && node.nodeType !== Node.TEXT_NODE) return null;
+            if (node instanceof Element && node.querySelector('img, table, svg, .free-position-text, .movable-table-wrap')) return null;
+
+            const doc = node.ownerDocument;
+            const walker = doc.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+            const textNodes = node.nodeType === Node.TEXT_NODE ? [node] : [];
+            let textNode;
+            while ((textNode = walker.nextNode())) textNodes.push(textNode);
+            const totalLength = textNodes.reduce((length, text) => length + text.textContent.length, 0);
+            if (totalLength < 2) return null;
+
+            const getPoint = offset => {
+                let remaining = offset;
+                for (const text of textNodes) {
+                    if (remaining <= text.textContent.length) return { text, offset: remaining };
+                    remaining -= text.textContent.length;
+                }
+                return null;
+            };
+            const fits = offset => {
+                const point = getPoint(offset);
+                if (!point) return false;
+                const range = doc.createRange();
+                range.selectNodeContents(node);
+                range.setEnd(point.text, point.offset);
+                const rect = range.getBoundingClientRect();
+                return rect.height > 0 && rect.bottom <= usableBottom + 2;
+            };
+
+            let low = 1;
+            let high = totalLength - 1;
+            let splitOffset = 0;
+            while (low <= high) {
+                const middle = Math.floor((low + high) / 2);
+                if (fits(middle)) {
+                    splitOffset = middle;
+                    low = middle + 1;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            if (!splitOffset) return null;
+
+            const fullText = textNodes.map(text => text.textContent).join('');
+            for (let index = splitOffset - 1; index > Math.max(0, splitOffset - 80); index--) {
+                if (/\s/.test(fullText[index])) {
+                    const wordBoundary = index + 1;
+                    if (wordBoundary > splitOffset / 2) splitOffset = wordBoundary;
+                    break;
+                }
+            }
+            const point = getPoint(splitOffset);
+            if (!point) return null;
+            if (node.nodeType === Node.TEXT_NODE) {
+                return {
+                    first: doc.createTextNode(node.textContent.slice(0, splitOffset)),
+                    remainder: doc.createTextNode(node.textContent.slice(splitOffset))
+                };
+            }
+
+            const firstRange = doc.createRange();
+            firstRange.selectNodeContents(node);
+            firstRange.setEnd(point.text, point.offset);
+            const remainderRange = doc.createRange();
+            remainderRange.selectNodeContents(node);
+            remainderRange.setStart(point.text, point.offset);
+            const first = node.cloneNode(false);
+            const remainder = node.cloneNode(false);
+            if (remainder.hasAttribute('id')) remainder.removeAttribute('id');
+            first.appendChild(firstRange.cloneContents());
+            remainder.appendChild(remainderRange.cloneContents());
+            return { first, remainder };
+        }
+
         function paginatePastedContent(area, secKey) {
             if (!area || !area.isConnected) return;
             area.dataset.pasteInProgress = 'true';
@@ -2572,13 +2647,14 @@
                     const nextArea = wrapper.querySelector('.rich-editor-area');
                     const fragment = document.createDocumentFragment();
                     nodes.slice(explicitIndex).forEach(node => fragment.appendChild(node));
+                    nextArea.innerHTML = '';
                     nextArea.appendChild(fragment);
                     currentArea = nextArea;
                     progress = true;
                     continue;
                 }
 
-                if (currentArea.scrollHeight <= currentArea.clientHeight + 2) continue;
+                if (currentArea.scrollHeight <= currentArea.clientHeight + 6) continue;
 
                 const areaRect = currentArea.getBoundingClientRect();
                 const usableBottom = areaRect.top + currentArea.clientHeight;
@@ -2587,22 +2663,31 @@
                     if (isFullPageImageNode(node) || isFreePositionedTableNode(node)) return false;
                     return getEditorNodeBottom(node) > usableBottom + 2;
                 });
-
                 if (overflowIndex < 0 && allNodes.length && !currentArea.querySelector('.full-page-image, .movable-table-wrap.table-free-positioned')) {
                     overflowIndex = allNodes.length - 1;
                 }
                 if (overflowIndex < 0) break;
 
+                let overflowNodes = allNodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node) && !isFreePositionedTableNode(node));
+                let splitNode = null;
+                if (overflowIndex === 0) {
+                    splitNode = splitTextNodeAtPageBoundary(allNodes[overflowIndex], usableBottom);
+                    if (!splitNode) break;
+                    overflowNodes = [splitNode.remainder, ...overflowNodes.slice(1)];
+                }
+
                 const wrapper = appendNewWordPageInEditor(secKey, { createdByPaste: true, focus: false, scroll: false });
                 if (!wrapper) break;
                 const nextArea = wrapper.querySelector('.rich-editor-area');
+                if (splitNode) allNodes[overflowIndex].replaceWith(splitNode.first);
                 const fragment = document.createDocumentFragment();
-                allNodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node) && !isFreePositionedTableNode(node)).forEach(node => fragment.appendChild(node));
+                overflowNodes.forEach(node => fragment.appendChild(node));
 
                 if (!fragment.childNodes.length) {
                     wrapper.remove();
                     break;
                 }
+                nextArea.innerHTML = '';
                 nextArea.appendChild(fragment);
                 enhanceEditorImages(nextArea);
                 enableAutoWordPagination(nextArea, secKey);
@@ -2657,7 +2742,7 @@
 
         function splitEditorOverflow(area, secKey) {
             if (!area || area.dataset.pasteInProgress === 'true') return;
-            if (!area || area.scrollHeight <= area.clientHeight) return;
+            if (!area || area.scrollHeight <= area.clientHeight + 6) return;
 
             const nodes = Array.from(area.childNodes);
             const usableBottom = area.getBoundingClientRect().top + area.clientHeight;
@@ -2666,6 +2751,14 @@
             );
             if (overflowIndex < 0) return;
 
+            let overflowNodes = nodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node) && !isFreePositionedTableNode(node));
+            let splitNode = null;
+            if (overflowIndex === 0) {
+                splitNode = splitTextNodeAtPageBoundary(nodes[overflowIndex], usableBottom);
+                if (!splitNode) return;
+                overflowNodes = [splitNode.remainder, ...overflowNodes.slice(1)];
+            }
+
             appendNewWordPageInEditor(secKey, { focus: false, scroll: false });
             const container = document.getElementById(`editor-pages-container-${secKey}`);
             if (!container) return;
@@ -2673,8 +2766,8 @@
             const nextArea = allAreas[allAreas.length - 1];
             if (!nextArea || nextArea === area) return;
 
-            const overflowNodes = nodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node) && !isFreePositionedTableNode(node));
-            overflowNodes.forEach(node => area.removeChild(node));
+            if (splitNode) nodes[overflowIndex].replaceWith(splitNode.first);
+            else overflowNodes.forEach(node => area.removeChild(node));
 
             if (overflowNodes.length) {
                 const fragment = document.createDocumentFragment();
