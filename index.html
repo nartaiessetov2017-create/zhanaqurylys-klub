@@ -63,7 +63,7 @@
         .a4-word-sheet {
             width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #ffffff; color: #000000;
             box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16); border: 1px solid #cbd5e1; padding: 18mm 18mm 20mm 22mm;
-            box-sizing: border-box; font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; position: relative;
+            box-sizing: border-box; font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.15; position: relative;
         }
         .a4-word-sheet:has([data-a4-margin="0"]) { padding: 0; }
         .a4-word-sheet:has([data-a4-margin="0"]) .rich-editor-area { min-height: 297mm; }
@@ -72,8 +72,9 @@
             background-image: repeating-linear-gradient(to bottom, #ffffff 0mm, #ffffff 296.5mm, #e2e8f0 296.5mm, #cbd5e1 297mm);
         }
         .rich-doc-display, .rich-editor-area {
-            font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; color: #000000; outline: none; word-wrap: break-word; position: relative;
+            font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.15; color: #000000; outline: none; word-wrap: break-word; position: relative;
         }
+        .rich-doc-display p, .rich-editor-area p { margin: 0 0 4pt; }
         .rich-editor-area[data-auto-page="true"] {
             height: 255mm;
             max-height: 255mm;
@@ -1483,128 +1484,94 @@
             return true;
         }
 
-        let activeBaseSync = null;
-
         async function syncAllFromSupabase(showNotify = false) {
-            if (!sb) {
-                if (showNotify) showToast("Базаға қосылу модулі жүктелмеді. Интернет байланысын тексеріп, бетті қайта ашыңыз.");
-                return false;
-            }
-
-            let request = activeBaseSync;
-            if (!request) {
-                request = { promise: null, notified: false };
-                activeBaseSync = request;
-                request.promise = (async () => {
-                    try {
-                        const fetchDocuments = async () => {
-                            let lastErrorMessage = '';
-                            for (let attempt = 0; attempt < 2; attempt++) {
-                                const ordered = await sb.from('documents').select('*').order('created_at', { ascending: true });
-                                if (!ordered.error && Array.isArray(ordered.data)) return ordered.data;
-
-                                const fallback = await sb.from('documents').select('*');
-                                if (!fallback.error && Array.isArray(fallback.data)) {
-                                    if (ordered.error) console.warn("Құжаттарды сұрыптаусыз жүктеу қолданылды:", ordered.error.message);
-                                    return fallback.data;
-                                }
-
-                                const orderError = ordered.error?.message || "База күткен тізім пішімін қайтармады.";
-                                const fallbackError = fallback.error?.message || "Сұрыптаусыз сұрау тізім қайтармады.";
-                                lastErrorMessage = `${orderError} Қайта сұрау: ${fallbackError}`;
-                                if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 400));
-                            }
-                            throw new Error(lastErrorMessage || "Құжаттарды базадан жүктеу мүмкін болмады.");
-                        };
-
-                        const rows = await fetchDocuments();
-                        const mergedMap = new Map();
-                        DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
-                        rows.filter(r => r.category === 'annual_event' || r.category === 'annual-plan').forEach(row => {
-                            const c = row.content || {};
-                            const evId = Number(c.id || row.id);
-                            if (evId) {
-                                const existing = mergedMap.get(evId) || {};
-                                mergedMap.set(evId, { ...existing, ...c, title: c.title || row.title || existing.title, id: evId, _supaRowId: row.id });
-                            }
-                        });
-                        eventsData = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
-
-                        const mtbRows = rows.filter(r => r.category === 'mtb_passport');
-                        if (mtbRows.length > 0) {
-                            const latestMtb = mtbRows[mtbRows.length - 1];
-                            currentMtbRowId = latestMtb.id;
-                            if (latestMtb.content && latestMtb.content.html) currentMtbHtml = latestMtb.content.html;
-                        }
-
-                        const fbRows = rows.filter(r => r.category === 'facebook_link');
-                        if (fbRows.length > 0) {
-                            const latestFb = fbRows[fbRows.length - 1];
-                            currentFbRowId = latestFb.id;
-                            if (latestFb.content) {
-                                if (latestFb.content.url) currentFbUrl = latestFb.content.url;
-                                if (latestFb.content.photoUrl) currentFbPhotoUrl = latestFb.content.photoUrl;
-                            }
-                        }
-                        const infoCollectionRows = rows.filter(r => r.category === 'info_collection');
-                        if (infoCollectionRows.length) {
-                            const latest = infoCollectionRows[infoCollectionRows.length - 1];
-                            infoCollectionRowId = latest.id;
-                            infoCollectionOverridePages = Array.isArray(latest.content?.pages) ? latest.content.pages : null;
-                        } else {
-                            infoCollectionOverridePages = null;
-                            infoCollectionRowId = null;
-                        }
-                        applyFacebookPageUI();
-
-                        cloudPdfCache = { club: [], staff: [], paid: [], annualPlan: [] };
-                        rows.slice().reverse().forEach(row => {
-                            const item = { id: String(row.id), ...(row.content || {}), docTitle: row.title };
-                            if (row.category === 'club_pdf') cloudPdfCache.club.push(item);
-                            if (row.category === 'staff_pdf') cloudPdfCache.staff.push(item);
-                            if (row.category === 'paid_pdf') cloudPdfCache.paid.push(item);
-                            if (row.category === 'annual_plan_pdf') cloudPdfCache.annualPlan.push(item);
-                        });
-
-                        updateCloudClubCounts();
-                        updateCloudStaffCounts();
-                        renderQuartersSelector();
-                        const searchVal = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
-                        if (searchVal) renderSearchResults(searchVal);
-                        else renderQuarterMonths(activeQuarter);
-
-                        renderMtbMainView();
-                        renderPaidServiceDocs();
-                        renderAnnualPlanPdf();
-                        renderInfoCollection();
-
-                        const documentModal = document.getElementById('document-modal');
-                        const docModalOpen = Boolean(currentEventId && documentModal && !documentModal.classList.contains('hidden'));
-                        if (docModalOpen) {
-                            const activeEv = eventsData.find(e => e.id === currentEventId);
-                            if (activeEv) {
-                                await renderSingleCleanSection(activeEv, currentDocTab);
-                                updateTabDots(activeEv);
-                            }
-                        }
-                        return { ok: true, message: '' };
-                    } catch (err) {
-                        const message = err instanceof Error ? err.message : String(err);
-                        console.error("Синхрондау қатесі:", err);
-                        return { ok: false, message };
+            if (!sb) return;
+            try {
+                const { data, error } = await sb.from('documents').select('*').order('created_at', { ascending: true });
+                let rows = data;
+                if (error) {
+                    const fallback = await sb.from('documents').select('*');
+                    if (fallback.error) {
+                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + fallback.error.message);
+                        return;
                     }
-                })();
-            }
+                    rows = fallback.data;
+                }
+                rows = rows || [];
 
-            const result = await request.promise;
-            if (showNotify && !request.notified) {
-                showToast(result.ok
-                    ? "Барлық құжаттар ортақ базадан жаңартылды!"
-                    : `Базаны жаңарту қатесі: ${result.message}`);
-                request.notified = true;
+   const mergedMap = new Map();
+                DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
+                rows.filter(r => r.category === 'annual_event' || r.category === 'annual-plan').forEach(row => {
+                    const c = row.content || {};
+                    const evId = Number(c.id || row.id);
+                    if (evId) {
+                        const existing = mergedMap.get(evId) || {};
+                        mergedMap.set(evId, { ...existing, ...c, title: c.title || row.title || existing.title, id: evId, _supaRowId: row.id });
+                    }
+                });
+                eventsData = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
+
+                const mtbRows = rows.filter(r => r.category === 'mtb_passport');
+                if (mtbRows.length > 0) {
+                    const latestMtb = mtbRows[mtbRows.length - 1];
+                    currentMtbRowId = latestMtb.id;
+                    if (latestMtb.content && latestMtb.content.html) currentMtbHtml = latestMtb.content.html;
+                }
+
+                const fbRows = rows.filter(r => r.category === 'facebook_link');
+                if (fbRows.length > 0) {
+                    const latestFb = fbRows[fbRows.length - 1];
+                    currentFbRowId = latestFb.id;
+                    if (latestFb.content) {
+                        if (latestFb.content.url) currentFbUrl = latestFb.content.url;
+                        if (latestFb.content.photoUrl) currentFbPhotoUrl = latestFb.content.photoUrl;
+                    }
+                }
+                const infoCollectionRows = rows.filter(r => r.category === 'info_collection');
+                if (infoCollectionRows.length) {
+                    const latest = infoCollectionRows[infoCollectionRows.length - 1];
+                    infoCollectionRowId = latest.id;
+                    infoCollectionOverridePages = Array.isArray(latest.content?.pages) ? latest.content.pages : null;
+                } else {
+                    infoCollectionOverridePages = null;
+                    infoCollectionRowId = null;
+                }
+                applyFacebookPageUI();
+
+                cloudPdfCache = { club: [], staff: [], paid: [], annualPlan: [] };
+                rows.slice().reverse().forEach(row => {
+                    const item = { id: String(row.id), ...(row.content || {}), docTitle: row.title };
+                    if (row.category === 'club_pdf') cloudPdfCache.club.push(item);
+                    if (row.category === 'staff_pdf') cloudPdfCache.staff.push(item);
+                    if (row.category === 'paid_pdf') cloudPdfCache.paid.push(item);
+                    if (row.category === 'annual_plan_pdf') cloudPdfCache.annualPlan.push(item);
+                });
+
+                updateCloudClubCounts();
+                updateCloudStaffCounts();
+                renderQuartersSelector();
+                const searchVal = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+                if (searchVal) renderSearchResults(searchVal);
+                else renderQuarterMonths(activeQuarter);
+
+                renderMtbMainView();
+                renderPaidServiceDocs();
+                renderAnnualPlanPdf();
+                renderInfoCollection();
+
+                const docModalOpen = currentEventId && !document.getElementById('document-modal')?.classList.contains('hidden');
+        if (docModalOpen) {
+            const activeEv = eventsData.find(e => e.id === currentEventId);
+            if (activeEv) {
+                await renderSingleCleanSection(activeEv, currentDocTab);
+                updateTabDots(activeEv);
             }
-            if (activeBaseSync === request) activeBaseSync = null;
-            return result.ok;
+        }
+                if (showNotify) showToast("Барлық құжаттар ортақ базадан жаңартылды!");
+            } catch (err) {
+                console.error("Синхрондау қатесі:", err);
+                if (showNotify) showToast("Базадан дерек алу кезінде қате шықты.");
+            }
         }
 
         function normalizePastedWordHtml(htmlOrText) {
@@ -3397,7 +3364,7 @@
             const pageCss = isLandscape
                 ? '@page Section1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.2cm 1.2cm 1.2cm 1.2cm; } div.Section1 { page: Section1; }'
                 : '@page Section1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.8cm 1.8cm 1.8cm 2.2cm; } div.Section1 { page: Section1; }';
-            const docSource = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title><style>${pageCss}body { font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; color: #000000; }table { border-collapse: collapse; width: 100%; }td, th { border: 1pt solid #000000; padding: 5pt 7pt; vertical-align: top; }p, div { margin: 0 0 6pt 0; }img { max-width: 100%; height: auto; }</style></head><body><div class="Section1">${cleanBody}</div></body></html>`;
+            const docSource = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title><style>${pageCss}body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.15; color: #000000; }table { border-collapse: collapse; width: 100%; }td, th { border: 1pt solid #000000; padding: 5pt 7pt; vertical-align: top; }p, div { margin: 0 0 4pt 0; }img { max-width: 100%; height: auto; }</style></head><body><div class="Section1">${cleanBody}</div></body></html>`;
             const blob = new Blob(['\ufeff', docSource], { type: 'application/msword;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
