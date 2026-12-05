@@ -65,6 +65,8 @@
             box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16); border: 1px solid #cbd5e1; padding: 18mm 18mm 20mm 22mm;
             box-sizing: border-box; font-family: "Times New Roman", Times, serif; font-size: 13.5pt; line-height: 1.45; position: relative;
         }
+        .a4-word-sheet:has([data-a4-margin="0"]) { padding: 0; }
+        .a4-word-sheet:has([data-a4-margin="0"]) .rich-editor-area { min-height: 297mm; }
         .a4-word-continuous {
             background-color: #ffffff;
             background-image: repeating-linear-gradient(to bottom, #ffffff 0mm, #ffffff 296.5mm, #e2e8f0 296.5mm, #cbd5e1 297mm);
@@ -77,6 +79,8 @@
             max-height: 255mm;
             overflow: hidden;
         }
+        .rich-editor-area[data-auto-page="true"]:has([data-a4-margin="0"]) { height: 297mm; max-height: 297mm; overflow: visible; }
+        .rich-editor-area[data-auto-page="true"]:has(.full-page-image) { overflow: visible; }
         .rich-editor-area .free-position-text {
             position: absolute;
             display: inline-block;
@@ -97,11 +101,22 @@
         .rich-doc-display td, .rich-doc-display th, .rich-editor-area td, .rich-editor-area th {
             border: 1pt solid #000000; padding: 5pt 7pt; vertical-align: top;
         }
+        .rich-editor-area table td, .rich-editor-area table th { position: relative; }
+        .rich-editor-area table td::after, .rich-editor-area table th::after { content: ""; display: none; position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 4; }
+        .rich-editor-area table td:hover::after, .rich-editor-area table th:hover::after { display: block; }
+        .rich-editor-area table td::before, .rich-editor-area table th::before { content: ""; display: none; position: absolute; left: 0; bottom: -3px; width: 100%; height: 6px; cursor: row-resize; z-index: 4; }
+        .rich-editor-area table td:hover::before, .rich-editor-area table th:hover::before { display: block; }
+        .table-edit-action { padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; color: #0f4c5c; font: 700 10px 'Montserrat', sans-serif; cursor: pointer; white-space: nowrap; }
+        .table-edit-action:hover { background: #0f4c5c; color: #ffffff; }
+        body.table-column-resizing { cursor: col-resize !important; user-select: none !important; }
+        body.table-row-resizing { cursor: row-resize !important; user-select: none !important; }
         .docx-exact-container .docx-wrapper { background: transparent !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; gap: 22px !important; }
         .docx-exact-container .docx-wrapper > section.docx { box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16) !important; border: 1px solid #cbd5e1 !important; margin: 0 auto !important; background: #ffffff !important; }
         .resizable-img-box { display: inline-block; position: relative; max-width: 100%; vertical-align: middle; margin: 0; user-select: none; border: 0; line-height: 0; }
         .rich-editor-area .resizable-img-box:hover, .rich-editor-area .resizable-img-box.selected { border: 0; background: transparent; }
         .rich-editor-area .resizable-img-box:hover img, .rich-editor-area .resizable-img-box.selected img { outline: 2px dashed #0F4C5C; outline-offset: 2px; }
+        .rich-editor-area .resizable-img-box.full-page-image { cursor: grab; }
+        body.image-fullpage-dragging { cursor: grabbing !important; user-select: none !important; }
         .resizable-img-box img { display: block; width: 100%; height: auto; pointer-events: none; border-radius: 0; }
         .info-collection-image { display: block; max-width: 100%; height: auto; margin: 6pt 0; position: relative; border: none; outline: none; }
         .img-resize-handle { display: none; position: absolute; width: 13px; height: 13px; background: #D4AF37; border: 2px solid #0F4C5C; border-radius: 3px; z-index: 20; }
@@ -163,7 +178,9 @@
             #printable-area .word-page-wrapper { max-width: none !important; width: 210mm !important; margin: 0 auto !important; page-break-after: always; break-after: page; }
             #printable-area .word-page-wrapper:last-child { page-break-after: auto; break-after: auto; }
             #printable-area .a4-word-sheet, #printable-area .docx-wrapper > section.docx { box-shadow: none !important; border: none !important; max-width: none !important; width: 210mm !important; min-height: 297mm !important; height: 297mm !important; box-sizing: border-box !important; margin: 0 !important; padding: 18mm 18mm 20mm 22mm !important; background: #ffffff !important; background-image: none !important; overflow: hidden !important; }
+            #printable-area .a4-word-sheet:has([data-a4-margin="0"]) { padding: 0 !important; }
             #printable-area .rich-editor-area, #printable-area .rich-doc-display { height: 255mm !important; min-height: 255mm !important; max-height: 255mm !important; overflow: visible !important; position: relative !important; }
+            #printable-area .a4-word-sheet:has([data-a4-margin="0"]) .rich-editor-area { height: 297mm !important; min-height: 297mm !important; max-height: 297mm !important; }
             #printable-area .free-position-text { position: absolute !important; z-index: 5 !important; }
             .img-move-toolbar, .img-resize-handle, .no-print, .word-page-badge { display: none !important; }
             .resizable-img-box { border: none !important; position: static !important; left: auto !important; top: auto !important; }
@@ -178,6 +195,7 @@
             #printable-area .resizable-img-box.selected img,
             #printable-area .resizable-img-box:hover img { outline: none !important; outline-offset: 0 !important; }
             #printable-area img { display: block !important; max-width: 100% !important; height: auto !important; break-inside: avoid; page-break-inside: avoid; }
+            #printable-area .full-page-print-image { position: absolute !important; left: -22mm !important; top: -18mm !important; width: 210mm !important; height: 297mm !important; max-width: none !important; object-fit: fill !important; z-index: 0 !important; }
             #printable-area .mtb-landscape-sheet { box-shadow: none !important; border: none !important; max-width: none !important; width: 100% !important; min-height: auto !important; padding: 6mm !important; }
         }
     </style>
@@ -447,7 +465,16 @@
                             <button type="button" onclick="saveInfoCollectionEdit()" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Сақтау</button>
                         </div>
                     </aside>
-                    <div id="editor-pages-container-info-collection" class="word-pages-workspace w-full"></div>
+                        <div class="flex-1 w-full min-w-0 flex flex-col items-center gap-4">
+                            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 shadow-sm">
+                                <div>
+                                    <div class="text-xs font-extrabold text-brand-teal">Ақ парақтың жазу өрісі / жиектері</div>
+                                    <div data-page-margin-status="info-collection" class="text-[11px] font-semibold text-slate-600">Ағымдағы режим: стандартты жиек</div>
+                                </div>
+                                <button type="button" data-page-margin-toggle="info-collection" aria-pressed="false" onclick="toggleEditorPageMargins('info-collection')" class="rounded-lg bg-brand-teal px-3 py-2 text-xs font-extrabold text-white shadow hover:bg-brand-tealDark cursor-pointer">Жиекті 0 мм ету</button>
+                            </div>
+                            <div id="editor-pages-container-info-collection" class="word-pages-workspace w-full"></div>
+                        </div>
                 </div>
             </div>
         </section>
@@ -734,6 +761,24 @@
     </div>
 
     <!-- КЕСТЕ КІРІСТІРУ МОДАЛЬДЫ ТЕРЕЗЕСІ -->
+    <div id="table-edit-toolbar" role="toolbar" aria-label="Кестені өңдеу" class="hidden fixed z-[90] no-print max-w-[96vw] rounded-xl border border-brand-teal/30 bg-white p-2 shadow-xl">
+        <div class="flex flex-wrap items-center gap-1">
+            <span id="table-edit-toolbar-caption" class="px-1 text-[10px] font-extrabold text-brand-teal">Кесте</span>
+            <button type="button" data-table-action="row-add" title="Таңдалған қатардан кейін қатар қосу" class="table-edit-action">+ Қатар</button>
+            <button type="button" data-table-action="column-add" title="Таңдалған ұяшықтан кейін баған қосу" class="table-edit-action">+ Баған</button>
+            <button type="button" data-table-action="row-up" title="Қатарды жоғары жылжыту" class="table-edit-action">↑ Қатар</button>
+            <button type="button" data-table-action="row-down" title="Қатарды төмен жылжыту" class="table-edit-action">↓ Қатар</button>
+            <button type="button" data-table-action="column-left" title="Бағанды солға жылжыту" class="table-edit-action">← Баған</button>
+            <button type="button" data-table-action="column-right" title="Бағанды оңға жылжыту" class="table-edit-action">Баған →</button>
+            <button type="button" data-table-action="column-narrower" title="Таңдалған бағанды тарылту" class="table-edit-action">Баған −</button>
+            <button type="button" data-table-action="column-wider" title="Таңдалған бағанды кеңейту" class="table-edit-action">Баған +</button>
+            <button type="button" data-table-action="row-shorter" title="Таңдалған қатарды қысқарту" class="table-edit-action">Қатар −</button>
+            <button type="button" data-table-action="row-taller" title="Таңдалған қатарды биіктету" class="table-edit-action">Қатар +</button>
+            <button type="button" data-table-action="row-delete" title="Таңдалған қатарды өшіру" class="table-edit-action text-rose-700">Қатар ×</button>
+            <button type="button" data-table-action="column-delete" title="Таңдалған бағанды өшіру" class="table-edit-action text-rose-700">Баған ×</button>
+            <button type="button" data-table-action="close" aria-label="Кесте құралдарын жабу" title="Жабу" class="table-edit-action">×</button>
+        </div>
+    </div>
     <div id="insert-table-modal" class="fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl border-2 border-brand-gold shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="bg-brand-teal text-white px-5 py-3.5 flex items-center justify-between">
@@ -1577,7 +1622,8 @@
             area.dataset.pasteInProgress = 'true';
             let cleanHtml = normalizePastedWordHtml(htmlText || '');
             if (!cleanHtml.trim()) cleanHtml = '<br>';
-            if (cleanHtml.length > 1500000) {
+            const htmlSizeWithoutEmbeddedImages = cleanHtml.replace(/data:image\/[^'"<>\s]+/gi, 'data:image').length;
+            if (htmlSizeWithoutEmbeddedImages > 1500000) {
                 const plain = area.ownerDocument.createElement('div');
                 plain.textContent = String(htmlText || '').replace(/<[^>]*>/g, ' ');
                 cleanHtml = sanitizeRichHtml(plain.textContent);
@@ -1634,21 +1680,34 @@
             if (!clipboard) return;
 
             const imageItem = Array.from(clipboard.items || []).find(item => item.type && item.type.indexOf('image/') === 0);
-            if (imageItem) {
-                const file = imageItem.getAsFile();
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = evt => {
-                        const box = createResizableImageWrapper(evt.target.result, 320);
-                        insertPastedRichContent(area, box.outerHTML);
-                    };
-                    reader.readAsDataURL(file);
-                }
+            const imageFile = (imageItem && imageItem.getAsFile()) ||
+                Array.from(clipboard.files || []).find(file => file.type && file.type.indexOf('image/') === 0);
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    if (typeof evt.target.result !== 'string') {
+                        showToast("Буферден суретті оқу мүмкін болмады.");
+                        return;
+                    }
+                    insertPastedRichContent(area, `<img data-full-page-on-paste="true" src="${evt.target.result}" alt="Құжат суреті">`);
+                };
+                reader.onerror = () => showToast("Буферден суретті оқу мүмкін болмады.");
+                reader.readAsDataURL(imageFile);
                 return;
             }
 
             const htmlText = clipboard.getData('text/html');
             const plainText = clipboard.getData('text/plain');
+            if (htmlText) {
+                const pastedHtml = document.createElement('template');
+                pastedHtml.innerHTML = htmlText;
+                const images = Array.from(pastedHtml.content.querySelectorAll('img'));
+                if (images.length === 1 && !pastedHtml.content.textContent.trim()) {
+                    images[0].setAttribute('data-full-page-on-paste', 'true');
+                    insertPastedRichContent(area, pastedHtml.innerHTML);
+                    return;
+                }
+            }
             insertPastedRichContent(area, htmlText || plainText);
         }
 
@@ -1661,6 +1720,7 @@
             box.innerHTML = `
                 <div class="img-move-toolbar" contenteditable="false">
                     <span class="img-drag-grip" title="Ұстап тұрып жылжыту">✥ Жылжыту</span>
+                    <button type="button" data-img-action="fullpage" title="Суретті бүкіл А4 бетіне орналастыру">А4</button>
                     <button type="button" data-img-action="left">⬅</button>
                     <button type="button" data-img-action="center">⬌</button>
                     <button type="button" data-img-action="right">➡</button>
@@ -1677,6 +1737,35 @@
             return box;
         }
 
+        function setImageFullPage(box, enabled) {
+            const img = box.querySelector('img');
+            if (!img) return;
+            if (enabled) {
+                box.dataset.normalBoxStyle = box.getAttribute('style') || '';
+                img.dataset.normalStyle = img.getAttribute('style') || '';
+                box.classList.add('full-page-image');
+                box.style.position = 'absolute';
+                const zeroMargin = hasZeroA4Margin(box.closest('.a4-word-sheet'));
+                box.style.left = zeroMargin ? '0' : '-22mm';
+                box.style.top = zeroMargin ? '0' : '-18mm';
+                box.style.width = '210mm';
+                box.style.height = '297mm';
+                box.style.maxWidth = 'none';
+                box.style.margin = '0';
+                box.style.zIndex = '0';
+                img.style.height = '100%';
+                img.style.objectFit = 'fill';
+            } else {
+                box.classList.remove('full-page-image');
+                if (box.dataset.normalBoxStyle) box.setAttribute('style', box.dataset.normalBoxStyle);
+                else box.removeAttribute('style');
+                if (img.dataset.normalStyle) img.setAttribute('style', img.dataset.normalStyle);
+                else img.removeAttribute('style');
+                delete box.dataset.normalBoxStyle;
+                delete img.dataset.normalStyle;
+            }
+        }
+
         function enhanceEditorImages(containerEl) {
             if (!containerEl) return;
             Array.from(containerEl.querySelectorAll('img')).forEach(img => {
@@ -1686,12 +1775,185 @@
                 const widthFromAttribute = parseInt(img.getAttribute('width'), 10) || 0;
                 const widthFromStyle = parseInt(img.style.width, 10) || 0;
                 const currentW = img.offsetWidth || widthFromStyle || widthFromAttribute || 360;
+                const fullPageOnPaste = img.dataset.fullPageOnPaste === 'true';
+                img.removeAttribute('data-full-page-on-paste');
                 const box = createResizableImageWrapper(src, Math.min(Math.max(currentW, 120), 640));
                 img.replaceWith(box);
+                if (fullPageOnPaste) setImageFullPage(box, true);
             });
         }
 
         let activeDragState = null;
+        let activeTableCell = null;
+        let activeTableResizeState = null;
+
+        function positionTableEditToolbar() {
+            const toolbar = document.getElementById('table-edit-toolbar');
+            if (!toolbar || !activeTableCell || !activeTableCell.isConnected) return;
+            const table = activeTableCell.closest('table');
+            if (!table) return;
+            const rect = table.getBoundingClientRect();
+            const width = toolbar.offsetWidth;
+            const height = toolbar.offsetHeight;
+            const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+            const top = rect.top >= height + 8
+                ? rect.top - height - 8
+                : Math.min(Math.max(8, rect.bottom + 8), Math.max(8, window.innerHeight - height - 8));
+            toolbar.style.left = `${left}px`;
+            toolbar.style.top = `${top}px`;
+        }
+
+        function showTableEditToolbar(cell) {
+            if (!cell || !cell.isConnected) return;
+            activeTableCell = cell;
+            const toolbar = document.getElementById('table-edit-toolbar');
+            const caption = document.getElementById('table-edit-toolbar-caption');
+            if (!toolbar) return;
+            if (caption) caption.textContent = `Кесте • ${cell.parentElement.rowIndex + 1}-қатар, ${cell.cellIndex + 1}-баған`;
+            toolbar.classList.remove('hidden');
+            positionTableEditToolbar();
+        }
+
+        function hideTableEditToolbar() {
+            const toolbar = document.getElementById('table-edit-toolbar');
+            if (toolbar) toolbar.classList.add('hidden');
+            activeTableCell = null;
+        }
+
+        function focusTableCell(cell) {
+            if (!cell) return;
+            const editor = cell.closest('.rich-editor-area');
+            if (editor) editor.focus();
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            range.collapse(true);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            showTableEditToolbar(cell);
+        }
+
+        function blankTableCellLike(cell) {
+            const newCell = cell.cloneNode(false);
+            newCell.removeAttribute('id');
+            newCell.innerHTML = '<br>';
+            return newCell;
+        }
+
+        function setTableColumnWidth(table, columnIndex, width) {
+            table.style.tableLayout = 'fixed';
+            Array.from(table.rows).forEach(row => {
+                const cell = row.cells[columnIndex];
+                if (cell && cell.colSpan === 1) cell.style.width = `${width}px`;
+            });
+        }
+
+        function handleTableEditAction(action) {
+            const cell = activeTableCell;
+            if (action === 'close') {
+                hideTableEditToolbar();
+                return;
+            }
+            if (!cell || !cell.isConnected) {
+                hideTableEditToolbar();
+                return;
+            }
+
+            const table = cell.closest('table');
+            const row = cell.parentElement;
+            const columnIndex = cell.cellIndex;
+            if (!table || !row) return;
+
+            if (action === 'row-add') {
+                const newRow = row.cloneNode(false);
+                Array.from(row.cells).forEach(existingCell => newRow.appendChild(blankTableCellLike(existingCell)));
+                row.parentElement.insertBefore(newRow, row.nextSibling);
+                focusTableCell(newRow.cells[Math.min(columnIndex, newRow.cells.length - 1)]);
+                return;
+            }
+
+            if (action === 'column-add') {
+                let insertedCell = null;
+                Array.from(table.rows).forEach(currentRow => {
+                    const reference = currentRow.cells[columnIndex] || currentRow.cells[currentRow.cells.length - 1];
+                    if (!reference) return;
+                    const newCell = blankTableCellLike(reference);
+                    currentRow.insertBefore(newCell, reference.nextSibling);
+                    if (currentRow === row) insertedCell = newCell;
+                });
+                if (insertedCell) focusTableCell(insertedCell);
+                return;
+            }
+
+            if (action === 'row-up' || action === 'row-down') {
+                if (action === 'row-up') {
+                    const previousRow = row.previousElementSibling;
+                    if (previousRow && previousRow.tagName === 'TR') row.parentElement.insertBefore(row, previousRow);
+                } else {
+                    const nextRow = row.nextElementSibling;
+                    if (nextRow && nextRow.tagName === 'TR') row.parentElement.insertBefore(nextRow, row);
+                }
+                showTableEditToolbar(cell);
+                return;
+            }
+
+            if (action === 'column-left' || action === 'column-right') {
+                const direction = action === 'column-left' ? -1 : 1;
+                const adjacentIndex = columnIndex + direction;
+                if (adjacentIndex < 0 || adjacentIndex >= row.cells.length) return;
+                Array.from(table.rows).forEach(currentRow => {
+                    const cells = Array.from(currentRow.cells);
+                    if (!cells[columnIndex] || !cells[adjacentIndex]) return;
+                    if (direction < 0) currentRow.insertBefore(cells[columnIndex], cells[adjacentIndex]);
+                    else currentRow.insertBefore(cells[adjacentIndex], cells[columnIndex]);
+                });
+                showTableEditToolbar(cell);
+                return;
+            }
+
+            if (action === 'column-narrower' || action === 'column-wider') {
+                const currentWidth = parseFloat(cell.style.width) || cell.getBoundingClientRect().width;
+                const delta = action === 'column-wider' ? 20 : -20;
+                setTableColumnWidth(table, columnIndex, Math.max(40, currentWidth + delta));
+                showTableEditToolbar(cell);
+                return;
+            }
+
+            if (action === 'row-shorter' || action === 'row-taller') {
+                const currentHeight = parseFloat(row.style.height) || row.getBoundingClientRect().height;
+                const delta = action === 'row-taller' ? 12 : -12;
+                row.style.height = `${Math.max(24, currentHeight + delta)}px`;
+                showTableEditToolbar(cell);
+                return;
+            }
+
+            if (action === 'row-delete') {
+                if (table.rows.length === 1) {
+                    Array.from(row.cells).forEach(currentCell => { currentCell.innerHTML = '<br>'; });
+                } else {
+                    const nextCell = row.nextElementSibling?.cells[columnIndex] || row.previousElementSibling?.cells[columnIndex];
+                    row.remove();
+                    focusTableCell(nextCell);
+                }
+                return;
+            }
+
+            if (action === 'column-delete') {
+                if (Array.from(table.rows).every(currentRow => currentRow.cells.length <= 1)) {
+                    Array.from(table.rows).forEach(currentRow => { currentRow.cells[0].innerHTML = '<br>'; });
+                } else {
+                    let nextCell = null;
+                    Array.from(table.rows).forEach(currentRow => {
+                        const currentCell = currentRow.cells[columnIndex];
+                        if (!currentCell) return;
+                        if (currentRow === row) nextCell = currentRow.cells[columnIndex + 1] || currentRow.cells[columnIndex - 1];
+                        currentCell.remove();
+                    });
+                    focusTableCell(nextCell);
+                }
+            }
+        }
+
         document.addEventListener('dblclick', (e) => {
             const sheet = e.target.closest('.a4-word-sheet');
             if (!sheet || sheet.closest('#printable-area')) return;
@@ -1804,6 +2066,59 @@
         });
 
         document.addEventListener('mousedown', (e) => {
+            if (e.target.closest('#table-edit-toolbar')) {
+                e.preventDefault();
+                return;
+            }
+
+            const cell = e.target.closest('.rich-editor-area table td, .rich-editor-area table th');
+            if (!cell || e.target.closest('.resizable-img-box')) {
+                hideTableEditToolbar();
+                return;
+            }
+
+            showTableEditToolbar(cell);
+            const rect = cell.getBoundingClientRect();
+            const nearRightEdge = rect.right - e.clientX <= 6;
+            const nearBottomEdge = rect.bottom - e.clientY <= 6;
+            if (nearRightEdge && cell.colSpan === 1) {
+                activeTableResizeState = {
+                    mode: 'column',
+                    table: cell.closest('table'),
+                    columnIndex: cell.cellIndex,
+                    startX: e.clientX,
+                    startWidth: rect.width
+                };
+                document.body.classList.add('table-column-resizing');
+                e.preventDefault();
+            } else if (nearBottomEdge) {
+                activeTableResizeState = {
+                    mode: 'row',
+                    row: cell.parentElement,
+                    startY: e.clientY,
+                    startHeight: cell.parentElement.getBoundingClientRect().height
+                };
+                document.body.classList.add('table-row-resizing');
+                e.preventDefault();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            const actionButton = e.target.closest('#table-edit-toolbar [data-table-action]');
+            if (actionButton) {
+                e.preventDefault();
+                handleTableEditAction(actionButton.dataset.tableAction);
+                return;
+            }
+            const cell = e.target.closest('.rich-editor-area table td, .rich-editor-area table th');
+            if (cell && !e.target.closest('.resizable-img-box')) showTableEditToolbar(cell);
+            else if (!e.target.closest('#table-edit-toolbar') && !e.target.closest('.rich-editor-area table')) hideTableEditToolbar();
+        });
+
+        window.addEventListener('scroll', positionTableEditToolbar, true);
+        window.addEventListener('resize', positionTableEditToolbar);
+
+        document.addEventListener('mousedown', (e) => {
             const editorArea = e.target.closest('.rich-editor-area');
             if (!e.target.closest('.resizable-img-box')) document.querySelectorAll('.resizable-img-box.selected').forEach(b => b.classList.remove('selected'));
             if (!editorArea) return;
@@ -1816,7 +2131,8 @@
             if (actionBtn) {
                 const act = actionBtn.dataset.imgAction;
                 const curWidth = box.offsetWidth || 300;
-                if (act === 'smaller') box.style.width = `${Math.max(60, Math.round(curWidth * 0.88))}px`;
+                if (act === 'fullpage') setImageFullPage(box, !box.classList.contains('full-page-image'));
+                else if (act === 'smaller') box.style.width = `${Math.max(60, Math.round(curWidth * 0.88))}px`;
                 else if (act === 'larger') { const maxW = editorArea.clientWidth || 680; box.style.width = `${Math.min(maxW, Math.round(curWidth * 1.14))}px`; }
                 else if (act === 'left') { box.style.display = 'block'; box.style.marginLeft = '0'; box.style.marginRight = 'auto'; }
                 else if (act === 'center') { box.style.display = 'block'; box.style.marginLeft = 'auto'; box.style.marginRight = 'auto'; }
@@ -1826,12 +2142,36 @@
             }
             const handle = e.target.closest('.img-resize-handle');
             if (handle) { activeDragState = { mode: 'resize', dir: handle.dataset.dir, box, editorArea, startX: e.clientX, startWidth: box.offsetWidth }; return; }
+            if (box.classList.contains('full-page-image')) {
+                activeDragState = {
+                    mode: 'move-fullpage',
+                    box,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origLeft: parseFloat(getComputedStyle(box).left) || 0,
+                    origTop: parseFloat(getComputedStyle(box).top) || 0
+                };
+                document.body.classList.add('image-fullpage-dragging');
+                return;
+            }
             const currentLeft = parseFloat(box.dataset.offsetX || '0') || 0;
             const currentTop = parseFloat(box.dataset.offsetY || '0') || 0;
             activeDragState = { mode: 'move', box, editorArea, startX: e.clientX, startY: e.clientY, origX: currentLeft, origY: currentTop };
         });
 
         document.addEventListener('mousemove', (e) => {
+            if (activeTableResizeState) {
+                e.preventDefault();
+                if (activeTableResizeState.mode === 'column') {
+                    const width = Math.max(40, activeTableResizeState.startWidth + e.clientX - activeTableResizeState.startX);
+                    setTableColumnWidth(activeTableResizeState.table, activeTableResizeState.columnIndex, width);
+                } else {
+                    const height = Math.max(24, activeTableResizeState.startHeight + e.clientY - activeTableResizeState.startY);
+                    activeTableResizeState.row.style.height = `${height}px`;
+                }
+                positionTableEditToolbar();
+                return;
+            }
             if (!activeDragState) return;
             e.preventDefault();
             if (activeDragState.mode === 'resize') {
@@ -1850,9 +2190,19 @@
                 activeDragState.box.style.position = 'relative';
                 activeDragState.box.style.left = `${nextX}px`;
                 activeDragState.box.style.top = `${nextY}px`;
+            } else if (activeDragState.mode === 'move-fullpage') {
+                const dx = e.clientX - activeDragState.startX;
+                const dy = e.clientY - activeDragState.startY;
+                activeDragState.box.style.left = `${Math.round(activeDragState.origLeft + dx)}px`;
+                activeDragState.box.style.top = `${Math.round(activeDragState.origTop + dy)}px`;
             }
         });
-        document.addEventListener('mouseup', () => { if (activeDragState) activeDragState = null; });
+        document.addEventListener('mouseup', () => {
+            if (activeDragState) activeDragState = null;
+            document.body.classList.remove('image-fullpage-dragging');
+            if (activeTableResizeState) activeTableResizeState = null;
+            document.body.classList.remove('table-column-resizing', 'table-row-resizing');
+        });
 
         // ==================== WORD СИЯҚТЫ ТІЗБЕКТЕЛГЕН АҚ ПАРАҚТАР UI ====================
         function buildCleanWordSectionsDOM() {
@@ -1898,6 +2248,15 @@
                             </div>
                         </aside>
                         <div class="flex-1 w-full min-w-0 flex flex-col items-center gap-5">
+                            ${sec.key !== 'mtb' ? `
+                                <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 shadow-sm">
+                                    <div>
+                                        <div class="text-xs font-extrabold text-brand-teal">Ақ парақтың жазу өрісі / жиектері</div>
+                                        <div data-page-margin-status="${sec.key}" class="text-[11px] font-semibold text-slate-600">Ағымдағы режим: стандартты жиек</div>
+                                    </div>
+                                    <button type="button" data-page-margin-toggle="${sec.key}" aria-pressed="false" onclick="toggleEditorPageMargins('${sec.key}')" class="rounded-lg bg-brand-teal px-3 py-2 text-xs font-extrabold text-white shadow hover:bg-brand-tealDark cursor-pointer">Жиекті 0 мм ету</button>
+                                </div>
+                            ` : ''}
                             <div id="editor-pages-container-${sec.key}" class="word-pages-workspace w-full">
                                 <div class="word-page-wrapper" data-page-index="1">
                                     <div class="word-page-badge"><span>1-бет (A4 форматы)</span><span>210 × 297 мм</span></div>
@@ -1930,6 +2289,7 @@
             container.appendChild(wrapper);
             const area = wrapper.querySelector('.rich-editor-area');
             if (area) {
+                inheritA4PageMargin(container, wrapper.querySelector('.a4-word-sheet'));
                 enableAutoWordPagination(area, secKey);
                 if (options.focus) area.focus();
             }
@@ -1946,6 +2306,7 @@
                 const labelSpan = w.querySelector('.word-page-badge span');
                 if (labelSpan) labelSpan.textContent = `${idx + 1}-бет (A4 форматы)`;
             });
+            updatePageMarginToggle(secKey);
         }
 
         function collectEditorPagesHtml(secKey) {
@@ -1962,6 +2323,7 @@
             const img = box.querySelector('img');
             if (!img) return null;
             const clonedImg = img.cloneNode(true);
+            if (box.classList.contains('full-page-image')) clonedImg.classList.add('full-page-print-image');
             const width = box.style.width || img.style.width;
             if (width) clonedImg.style.width = width;
             clonedImg.style.height = 'auto';
@@ -2014,6 +2376,21 @@
                 enableAutoWordPagination(area, secKey);
                 area.querySelectorAll('.free-position-text').forEach(bindFreeTextEnterHandler);
             });
+            updatePageMarginToggle(secKey);
+        }
+
+        function isFullPageImageNode(node) {
+            if (!(node instanceof Element)) return false;
+            return node.matches('.resizable-img-box.full-page-image') ||
+                (!!node.querySelector('.resizable-img-box.full-page-image') && !node.textContent.trim());
+        }
+
+        function getEditorNodeBottom(node) {
+            if (node instanceof Element) return node.getBoundingClientRect().bottom;
+            if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) return 0;
+            const range = node.ownerDocument.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect().bottom;
         }
 
         function paginatePastedContent(area, secKey) {
@@ -2059,19 +2436,20 @@
                 const usableBottom = areaRect.top + currentArea.clientHeight;
                 const allNodes = Array.from(currentArea.childNodes);
                 let overflowIndex = allNodes.findIndex(node => {
-                    if (node.nodeType === Node.TEXT_NODE) return false;
-                    if (!(node instanceof Element)) return false;
-                    return node.getBoundingClientRect().bottom > usableBottom + 2;
+                    if (isFullPageImageNode(node)) return false;
+                    return getEditorNodeBottom(node) > usableBottom + 2;
                 });
 
-                if (overflowIndex < 0 && allNodes.length) overflowIndex = allNodes.length - 1;
+                if (overflowIndex < 0 && allNodes.length && !currentArea.querySelector('.full-page-image')) {
+                    overflowIndex = allNodes.length - 1;
+                }
                 if (overflowIndex < 0) break;
 
                 const wrapper = appendNewWordPageInEditor(secKey, { createdByPaste: true, focus: false, scroll: false });
                 if (!wrapper) break;
                 const nextArea = wrapper.querySelector('.rich-editor-area');
                 const fragment = document.createDocumentFragment();
-                allNodes.slice(overflowIndex).forEach(node => fragment.appendChild(node));
+                allNodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node)).forEach(node => fragment.appendChild(node));
 
                 if (!fragment.childNodes.length) {
                     wrapper.remove();
@@ -2133,6 +2511,13 @@
             if (!area || area.dataset.pasteInProgress === 'true') return;
             if (!area || area.scrollHeight <= area.clientHeight) return;
 
+            const nodes = Array.from(area.childNodes);
+            const usableBottom = area.getBoundingClientRect().top + area.clientHeight;
+            const overflowIndex = nodes.findIndex(node =>
+                !isFullPageImageNode(node) && getEditorNodeBottom(node) > usableBottom + 2
+            );
+            if (overflowIndex < 0) return;
+
             appendNewWordPageInEditor(secKey, { focus: false, scroll: false });
             const container = document.getElementById(`editor-pages-container-${secKey}`);
             if (!container) return;
@@ -2140,14 +2525,8 @@
             const nextArea = allAreas[allAreas.length - 1];
             if (!nextArea || nextArea === area) return;
 
-            const overflowNodes = [];
-            const nodes = Array.from(area.childNodes);
-            let moved = 0;
-            for (let i = nodes.length - 1; i >= 0 && area.scrollHeight > area.clientHeight && moved < 8; i--) {
-                overflowNodes.unshift(nodes[i]);
-                area.removeChild(nodes[i]);
-                moved++;
-            }
+            const overflowNodes = nodes.slice(overflowIndex).filter(node => !isFullPageImageNode(node));
+            overflowNodes.forEach(node => area.removeChild(node));
 
             if (overflowNodes.length) {
                 const fragment = document.createDocumentFragment();
@@ -2573,6 +2952,63 @@
             const mtbSlot = document.getElementById('mtb-toolbar-slot');
             if (mtbSlot) mtbSlot.innerHTML = buildWordToolbarHTML('mtb');
             lucide.createIcons();
+        }
+
+        function hasZeroA4Margin(sheet) {
+            return Boolean(sheet && sheet.querySelector('[data-a4-margin="0"]'));
+        }
+
+        function setA4PageMarginZero(sheet, enabled) {
+            const area = sheet && sheet.querySelector('.rich-editor-area');
+            if (!area) return;
+            const markers = Array.from(area.querySelectorAll('[data-a4-margin="0"]'));
+            if (enabled && !markers.length) {
+                const marker = document.createElement('span');
+                marker.setAttribute('data-a4-margin', '0');
+                marker.setAttribute('aria-hidden', 'true');
+                marker.contentEditable = 'false';
+                marker.style.display = 'none';
+                area.insertBefore(marker, area.firstChild);
+            } else if (!enabled) {
+                markers.forEach(marker => marker.remove());
+            }
+            sheet.querySelectorAll('.resizable-img-box.full-page-image').forEach(box => {
+                box.style.left = enabled ? '0' : '-22mm';
+                box.style.top = enabled ? '0' : '-18mm';
+            });
+        }
+
+        function updatePageMarginToggle(sectionKey) {
+            const container = sectionKey === 'info-collection'
+                ? document.getElementById('editor-pages-container-info-collection')
+                : document.getElementById(`editor-pages-container-${sectionKey}`);
+            if (!container) return;
+            const sheets = Array.from(container.querySelectorAll('.a4-word-sheet'));
+            const zeroMargin = sheets.length > 0 && sheets.every(hasZeroA4Margin);
+            container.ownerDocument.querySelectorAll(`[data-page-margin-toggle="${sectionKey}"]`).forEach(button => {
+                button.textContent = zeroMargin ? 'Стандартты жиекке қайту' : 'Жиекті 0 мм ету';
+                button.setAttribute('aria-pressed', String(zeroMargin));
+            });
+            container.ownerDocument.querySelectorAll(`[data-page-margin-status="${sectionKey}"]`).forEach(status => {
+                status.textContent = zeroMargin ? 'Ағымдағы режим: 0 мм' : 'Ағымдағы режим: стандартты жиек';
+            });
+        }
+
+        function toggleEditorPageMargins(sectionKey) {
+            const container = sectionKey === 'info-collection'
+                ? document.getElementById('editor-pages-container-info-collection')
+                : document.getElementById(`editor-pages-container-${sectionKey}`);
+            if (!container) return;
+            const sheets = Array.from(container.querySelectorAll('.a4-word-sheet'));
+            if (!sheets.length) return;
+            const enableZero = !sheets.every(hasZeroA4Margin);
+            sheets.forEach(sheet => setA4PageMarginZero(sheet, enableZero));
+            updatePageMarginToggle(sectionKey);
+        }
+
+        function inheritA4PageMargin(container, newSheet) {
+            const sourceSheet = Array.from(container.querySelectorAll('.a4-word-sheet')).find(sheet => sheet !== newSheet);
+            if (sourceSheet && hasZeroA4Margin(sourceSheet)) setA4PageMarginZero(newSheet, true);
         }
 
         function getActiveTargetEditor(sectionKey) {
@@ -3745,6 +4181,7 @@
                 enhanceEditorImages(area);
                 area.addEventListener('paste', () => setTimeout(() => enhanceEditorImages(area), 40));
             });
+            updatePageMarginToggle('info-collection');
             lucide.createIcons();
         }
 
@@ -3762,7 +4199,9 @@
             `;
             container.insertBefore(wrapper, addButton);
             const area = wrapper.querySelector('.rich-editor-area');
+            inheritA4PageMargin(container, wrapper.querySelector('.a4-word-sheet'));
             enhanceEditorImages(area);
+            updatePageMarginToggle('info-collection');
             area.focus();
         }
 
@@ -3774,6 +4213,7 @@
                 const label = wrapper.querySelector('.word-page-badge span');
                 if (label) label.textContent = `${idx + 1}-бет (A4 форматы)`;
             });
+            updatePageMarginToggle('info-collection');
         }
 
         function collectInfoCollectionEditorPages() {
