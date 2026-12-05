@@ -3424,7 +3424,7 @@
                             ? ev.report_pages
                             : (ev.report ? [ev.report] : []);
                         reportPages.filter(hasMeaningfulInfoPage).forEach(pageHtml => {
-                            pages.push(normalizeInfoCollectionImages(formatDocContentForDisplay(pageHtml)));
+                            pages.push(formatDocContentForDisplay(pageHtml));
                         });
                     });
                 });
