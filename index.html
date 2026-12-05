@@ -1503,13 +1503,14 @@
                 renderAnnualPlanPdf();
                 renderInfoCollection();
 
-                if (currentEventId) {
-                    const activeEv = eventsData.find(e => e.id === currentEventId);
-                    if (activeEv) {
-                        await renderSingleCleanSection(activeEv, currentDocTab);
-                        updateTabDots(activeEv);
-                    }
-                }
+                const docModalOpen = currentEventId && !document.getElementById('document-modal')?.classList.contains('hidden');
+        if (docModalOpen) {
+            const activeEv = eventsData.find(e => e.id === currentEventId);
+            if (activeEv) {
+                await renderSingleCleanSection(activeEv, currentDocTab);
+                updateTabDots(activeEv);
+            }
+        }
                 if (showNotify) showToast("Барлық құжаттар ортақ базадан жаңартылды!");
             } catch (err) {
                 console.error("Синхрондау қатесі:", err);
