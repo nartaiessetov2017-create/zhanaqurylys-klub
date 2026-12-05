@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>«Жаңақұрылыс ауылдық клубы» КМҚК — Құжаттар мен Үйірмелер Базасы</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=VNFt1hUJq5S58RaGZwooI-huHSuRjwAKoBxrZE2266WS001Nzqsi2v7HlX0aKVub9bDSeGxfTDcktgke6rK-4qNm01wE7hs-TsLsExphT_Y" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
        const SUPABASE_URL = "https://jcffsuyihvsylujqxlzv.supabase.co";
        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjZmZzdXlpaHZzeWx1anF4bHp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk5NTQsImV4cCI6MjExMTk2NTk1NH0.gFxz0RhQywpQPzb1q2sPVDZ61S1ZoIbF6JK1fpDQLYU";
@@ -1518,6 +1518,36 @@
             }
         }
 
+        function normalizePastedWordHtml(htmlOrText) {
+            if (!htmlOrText) return '';
+            const clean = sanitizeRichHtml(htmlOrText);
+            const template = document.createElement('template');
+            template.innerHTML = clean;
+
+            template.content.querySelectorAll('style').forEach(el => el.remove());
+            template.content.querySelectorAll('*').forEach(el => {
+                el.removeAttribute('class');
+                el.removeAttribute('data-ccp-props');
+
+                if (el.tagName === 'TABLE') {
+                    el.style.width = el.style.width || '100%';
+                    el.style.borderCollapse = el.style.borderCollapse || 'collapse';
+                    el.style.tableLayout = el.style.tableLayout || 'fixed';
+                }
+                if (el.tagName === 'TD' || el.tagName === 'TH') {
+                    el.style.border = el.style.border || '1pt solid #000000';
+                    el.style.padding = el.style.padding || '5pt 7pt';
+                    el.style.verticalAlign = el.style.verticalAlign || 'top';
+                }
+                if (el.tagName === 'IMG') {
+                    el.style.maxWidth = '100%';
+                    el.style.height = el.style.height || 'auto';
+                }
+            });
+
+            return template.innerHTML;
+        }
+
         // ==================== ҚАУІПСІЗ HTML ТАЗАРТУ ====================
         function sanitizeRichHtml(htmlOrText) {
             if (!htmlOrText) return '';
@@ -1545,7 +1575,7 @@
         function insertPastedRichContent(area, htmlText) {
             if (!area) return;
             area.dataset.pasteInProgress = 'true';
-            let cleanHtml = sanitizeRichHtml(htmlText || '');
+            let cleanHtml = normalizePastedWordHtml(htmlText || '');
             if (!cleanHtml.trim()) cleanHtml = '<br>';
             if (cleanHtml.length > 1500000) {
                 const plain = area.ownerDocument.createElement('div');
@@ -1588,7 +1618,7 @@
                     area.dataset.pasteInProgress = 'false';
                     const container = area.closest('[id^="editor-pages-container-"]');
                     const secKey = container ? container.id.replace('editor-pages-container-', '') : (area.id === 'mtb-main-editor' ? 'mtb' : '');
-                    if (secKey && secKey !== 'mtb') setTimeout(() => splitEditorOverflow(area, secKey), 300);
+                    if (secKey && secKey !== 'mtb') setTimeout(() => paginatePastedContent(area, secKey), 180);
                 }
             };
             requestAnimationFrame(insertBatch);
@@ -1883,13 +1913,16 @@
             `).join('');
         }
 
-        function appendNewWordPageInEditor(secKey) {
+        function appendNewWordPageInEditor(secKey, options = {}) {
+            if (typeof options.focus === 'undefined') options.focus = true;
+            if (typeof options.scroll === 'undefined') options.scroll = true;
             const container = document.getElementById(`editor-pages-container-${secKey}`);
             if (!container) return;
             const pageNum = container.querySelectorAll('.word-page-wrapper').length + 1;
             const wrapper = document.createElement('div');
             wrapper.className = 'word-page-wrapper';
             wrapper.dataset.pageIndex = String(pageNum);
+            if (options.createdByPaste) wrapper.dataset.createdByPaste = 'true';
             wrapper.innerHTML = `
                 <div class="word-page-badge"><span>${pageNum}-бет (A4 форматы)</span><button type="button" onclick="removeWordPageWrapper(this, '${secKey}')" class="text-rose-600 hover:underline font-bold cursor-pointer">Бетті өшіру</button></div>
                 <div class="a4-word-sheet border-2 border-brand-teal/70 shadow-xl"><div contenteditable="true" class="rich-editor-area min-h-[255mm]"><div><br></div></div></div>
@@ -1898,9 +1931,10 @@
             const area = wrapper.querySelector('.rich-editor-area');
             if (area) {
                 enableAutoWordPagination(area, secKey);
-                area.focus();
+                if (options.focus) area.focus();
             }
-            wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (options.scroll) wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return wrapper;
         }
 
         function removeWordPageWrapper(btn, secKey) {
@@ -1982,6 +2016,89 @@
             });
         }
 
+        function paginatePastedContent(area, secKey) {
+            if (!area || !area.isConnected) return;
+            area.dataset.pasteInProgress = 'true';
+
+            const hasExplicitPageBreak = node => {
+                if (!(node instanceof Element)) return false;
+                const style = (node.getAttribute('style') || '').toLowerCase();
+                if (/page-break-(before|after)\s*:\s*(always|left|right)/.test(style) ||
+                    /break-(before|after)\s*:\s*page/.test(style)) return true;
+                return Array.from(node.querySelectorAll('[style]')).some(child => {
+                    const childStyle = (child.getAttribute('style') || '').toLowerCase();
+                    return /page-break-(before|after)\s*:\s*(always|left|right)/.test(childStyle) ||
+                        /break-(before|after)\s*:\s*page/.test(childStyle);
+                });
+            };
+
+            let currentArea = area;
+            let progress = true;
+            let guard = 0;
+
+            while (progress && guard < 30) {
+                guard++;
+                progress = false;
+                const nodes = Array.from(currentArea.childNodes);
+                const explicitIndex = nodes.findIndex((node, index) => index > 0 && hasExplicitPageBreak(node));
+                if (explicitIndex >= 0) {
+                    const wrapper = appendNewWordPageInEditor(secKey, { createdByPaste: true, focus: false, scroll: false });
+                    if (!wrapper) break;
+                    const nextArea = wrapper.querySelector('.rich-editor-area');
+                    const fragment = document.createDocumentFragment();
+                    nodes.slice(explicitIndex).forEach(node => fragment.appendChild(node));
+                    nextArea.appendChild(fragment);
+                    currentArea = nextArea;
+                    progress = true;
+                    continue;
+                }
+
+                if (currentArea.scrollHeight <= currentArea.clientHeight + 2) continue;
+
+                const areaRect = currentArea.getBoundingClientRect();
+                const usableBottom = areaRect.top + currentArea.clientHeight;
+                const allNodes = Array.from(currentArea.childNodes);
+                let overflowIndex = allNodes.findIndex(node => {
+                    if (node.nodeType === Node.TEXT_NODE) return false;
+                    if (!(node instanceof Element)) return false;
+                    return node.getBoundingClientRect().bottom > usableBottom + 2;
+                });
+
+                if (overflowIndex < 0 && allNodes.length) overflowIndex = allNodes.length - 1;
+                if (overflowIndex < 0) break;
+
+                const wrapper = appendNewWordPageInEditor(secKey, { createdByPaste: true, focus: false, scroll: false });
+                if (!wrapper) break;
+                const nextArea = wrapper.querySelector('.rich-editor-area');
+                const fragment = document.createDocumentFragment();
+                allNodes.slice(overflowIndex).forEach(node => fragment.appendChild(node));
+
+                if (!fragment.childNodes.length) {
+                    wrapper.remove();
+                    break;
+                }
+                nextArea.appendChild(fragment);
+                enhanceEditorImages(nextArea);
+                enableAutoWordPagination(nextArea, secKey);
+                currentArea = nextArea;
+                progress = true;
+            }
+
+            const container = document.getElementById(`editor-pages-container-${secKey}`);
+            if (container) {
+                container.querySelectorAll('.word-page-wrapper[data-created-by-paste="true"]').forEach(wrapper => {
+                    const pageArea = wrapper.querySelector('.rich-editor-area');
+                    if (!pageArea || !pageArea.textContent.trim() && !pageArea.querySelector('img, table, hr')) wrapper.remove();
+                });
+                container.querySelectorAll('.word-page-wrapper').forEach((wrapper, idx) => {
+                    wrapper.dataset.pageIndex = String(idx + 1);
+                    const label = wrapper.querySelector('.word-page-badge span');
+                    if (label) label.textContent = `${idx + 1}-бет (A4 форматы)`;
+                });
+            }
+            area.dataset.pasteInProgress = 'false';
+        }
+
       function enableAutoWordPagination(area, secKey) {
             if (!area || area.dataset.autoPageEnabled === 'true') return;
             area.dataset.autoPageEnabled = 'true';
@@ -2016,7 +2133,7 @@
             if (!area || area.dataset.pasteInProgress === 'true') return;
             if (!area || area.scrollHeight <= area.clientHeight) return;
 
-            appendNewWordPageInEditor(secKey);
+            appendNewWordPageInEditor(secKey, { focus: false, scroll: false });
             const container = document.getElementById(`editor-pages-container-${secKey}`);
             if (!container) return;
             const allAreas = Array.from(container.querySelectorAll('.rich-editor-area'));
