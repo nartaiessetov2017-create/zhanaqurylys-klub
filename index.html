@@ -1692,6 +1692,37 @@
             const imageItem = Array.from(clipboard.items || []).find(item => item.type && item.type.indexOf('image/') === 0);
             const imageFile = (imageItem && imageItem.getAsFile()) ||
                 Array.from(clipboard.files || []).find(file => file.type && file.type.indexOf('image/') === 0);
+            const htmlText = clipboard.getData('text/html');
+            const plainText = clipboard.getData('text/plain');
+
+            if (htmlText) {
+                const pastedHtml = document.createElement('template');
+                pastedHtml.innerHTML = htmlText;
+                const images = Array.from(pastedHtml.content.querySelectorAll('img'));
+                if (images.length) {
+                    const unsafeImage = images.find(img => {
+                        const src = (img.getAttribute('src') || '').trim().toLowerCase();
+                        return !(src.startsWith('data:image/') || src.startsWith('blob:') || /^https?:\/\//i.test(src) || src.startsWith('/'));
+                    });
+                    if (imageFile && unsafeImage) {
+                        const reader = new FileReader();
+                        reader.onload = evt => {
+                            if (typeof evt.target.result !== 'string') {
+                                showToast("Буферден суретті оқу мүмкін болмады.");
+                                return;
+                            }
+                            unsafeImage.setAttribute('src', evt.target.result);
+                            insertPastedRichContent(area, pastedHtml.innerHTML);
+                        };
+                        reader.onerror = () => showToast("Буферден суретті оқу мүмкін болмады.");
+                        reader.readAsDataURL(imageFile);
+                    } else {
+                        insertPastedRichContent(area, pastedHtml.innerHTML);
+                    }
+                    return;
+                }
+            }
+
             if (imageFile) {
                 const reader = new FileReader();
                 reader.onload = evt => {
@@ -1699,34 +1730,22 @@
                         showToast("Буферден суретті оқу мүмкін болмады.");
                         return;
                     }
-                    insertPastedRichContent(area, `<img data-full-page-on-paste="true" src="${evt.target.result}" alt="Құжат суреті">`);
+                    insertPastedRichContent(area, `<img src="${evt.target.result}" alt="Құжат суреті">`);
                 };
                 reader.onerror = () => showToast("Буферден суретті оқу мүмкін болмады.");
                 reader.readAsDataURL(imageFile);
                 return;
             }
 
-            const htmlText = clipboard.getData('text/html');
-            const plainText = clipboard.getData('text/plain');
-            if (htmlText) {
-                const pastedHtml = document.createElement('template');
-                pastedHtml.innerHTML = htmlText;
-                const images = Array.from(pastedHtml.content.querySelectorAll('img'));
-                if (images.length === 1 && !pastedHtml.content.textContent.trim()) {
-                    images[0].setAttribute('data-full-page-on-paste', 'true');
-                    insertPastedRichContent(area, pastedHtml.innerHTML);
-                    return;
-                }
-            }
             insertPastedRichContent(area, htmlText || plainText);
         }
 
         // ==================== СУРЕТТЕРДІ ЖЫЛЖЫТУ ЖӘНЕ КІШІРЕЙТУ ====================
-        function createResizableImageWrapper(imgSrc, widthPx = 360) {
+        function createResizableImageWrapper(imgSrc, width = 360) {
             const box = document.createElement('div');
             box.className = 'resizable-img-box';
             box.contentEditable = 'false';
-            box.style.width = `${widthPx}px`;
+            box.style.width = typeof width === 'number' ? `${width}px` : width;
             box.innerHTML = `
                 <div class="img-move-toolbar" contenteditable="false">
                     <span class="img-drag-grip" title="Ұстап тұрып жылжыту">✥ Жылжыту</span>
@@ -1807,13 +1826,30 @@
                 if (img.closest('.resizable-img-box')) return;
                 const src = img.getAttribute('src');
                 if (!src) return;
-                const widthFromAttribute = parseInt(img.getAttribute('width'), 10) || 0;
-                const widthFromStyle = parseInt(img.style.width, 10) || 0;
-                const currentW = img.offsetWidth || widthFromStyle || widthFromAttribute || 360;
+                const styleWidth = img.style.width.trim();
+                const attributeWidth = parseFloat(img.getAttribute('width') || '');
+                const sourceNaturalWidth = img.naturalWidth;
+                const naturalWidth = sourceNaturalWidth || img.offsetWidth || 360;
+                const availableWidth = containerEl.clientWidth || 640;
+                const hasExplicitWidth = (styleWidth && styleWidth !== 'auto') ||
+                    (Number.isFinite(attributeWidth) && attributeWidth > 0);
+                const imageWidth = styleWidth && styleWidth !== 'auto'
+                    ? styleWidth
+                    : Number.isFinite(attributeWidth) && attributeWidth > 0
+                        ? `${attributeWidth}px`
+                        : `${Math.max(1, Math.min(naturalWidth, availableWidth))}px`;
                 const fullPageOnPaste = img.dataset.fullPageOnPaste === 'true';
                 img.removeAttribute('data-full-page-on-paste');
-                const box = createResizableImageWrapper(src, Math.min(Math.max(currentW, 120), 640));
+                const box = createResizableImageWrapper(src, imageWidth);
                 img.replaceWith(box);
+                if (!hasExplicitWidth && !sourceNaturalWidth) {
+                    const wrappedImage = box.querySelector('img');
+                    wrappedImage.addEventListener('load', () => {
+                        if (!box.isConnected || box.style.width !== imageWidth) return;
+                        const loadedWidth = wrappedImage.naturalWidth || 360;
+                        box.style.width = `${Math.max(1, Math.min(loadedWidth, containerEl.clientWidth || 640))}px`;
+                    }, { once: true });
+                }
                 if (fullPageOnPaste) setImageFullPage(box, true);
             });
             enhanceEditorTables(containerEl);
