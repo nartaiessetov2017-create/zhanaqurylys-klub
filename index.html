@@ -2804,25 +2804,30 @@
                 if (!splitNode) return;
                 overflowNodes = [splitNode.remainder, ...overflowNodes.slice(1)];
             }
+            if (!overflowNodes.length) return;
 
-            appendNewWordPageInEditor(secKey, { focus: false, scroll: false });
             const container = document.getElementById(`editor-pages-container-${secKey}`);
             if (!container) return;
             const allAreas = Array.from(container.querySelectorAll('.rich-editor-area'));
-            const nextArea = allAreas[allAreas.length - 1];
-            if (!nextArea || nextArea === area) return;
+            const areaIndex = allAreas.indexOf(area);
+            if (areaIndex < 0) return;
+            let nextArea = allAreas[areaIndex + 1];
+            if (!nextArea) {
+                const wrapper = appendNewWordPageInEditor(secKey, { focus: false, scroll: false });
+                nextArea = wrapper && wrapper.querySelector('.rich-editor-area');
+                if (!nextArea) return;
+            }
 
             if (splitNode) nodes[overflowIndex].replaceWith(splitNode.first);
             else overflowNodes.forEach(node => area.removeChild(node));
 
-            if (overflowNodes.length) {
-                const fragment = document.createDocumentFragment();
-                overflowNodes.forEach(node => fragment.appendChild(node));
-                nextArea.insertBefore(fragment, nextArea.firstChild);
-            } else {
-                nextArea.innerHTML = area.innerHTML;
-                area.innerHTML = '<div><br></div>';
+            if (!nextArea.textContent.trim() && !nextArea.querySelector('img, table, hr')) {
+                nextArea.innerHTML = '';
             }
+
+            const fragment = document.createDocumentFragment();
+            overflowNodes.forEach(node => fragment.appendChild(node));
+            nextArea.insertBefore(fragment, nextArea.firstChild);
             enhanceEditorImages(nextArea);
             enableAutoWordPagination(nextArea, secKey);
             nextArea.focus();
