@@ -1818,7 +1818,27 @@
                     handle.textContent = '✥';
                     wrapper.appendChild(handle);
                 }
+                restoreMovedTablePosition(wrapper);
             });
+        }
+
+        function restoreMovedTablePosition(wrapper) {
+            if (!wrapper || !wrapper.classList.contains('table-free-positioned')) return;
+            const left = Number(wrapper.dataset.tablePositionX ?? parseFloat(wrapper.style.left));
+            const top = Number(wrapper.dataset.tablePositionY ?? parseFloat(wrapper.style.top));
+            if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+            wrapper.dataset.tablePositionX = String(left);
+            wrapper.dataset.tablePositionY = String(top);
+            wrapper.style.position = 'absolute';
+            wrapper.style.left = `${left}px`;
+            wrapper.style.top = `${top}px`;
+            wrapper.style.margin = '0';
+            wrapper.style.zIndex = '6';
+        }
+
+        function restoreMovedTablePositions(containerEl) {
+            if (!containerEl) return;
+            containerEl.querySelectorAll('.movable-table-wrap.table-free-positioned').forEach(restoreMovedTablePosition);
         }
 
         function enhanceEditorImages(containerEl) {
@@ -2078,6 +2098,30 @@
             selection.addRange(range);
         }
 
+        function insertParagraphAtEditorRoot(area, event) {
+            if (event.key !== 'Enter' || event.shiftKey) return false;
+            const selection = window.getSelection();
+            if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return false;
+            const range = selection.getRangeAt(0);
+            if (range.startContainer !== area) return false;
+            const paragraph = document.createElement('p');
+            paragraph.innerHTML = '<br>';
+            area.insertBefore(paragraph, area.childNodes[range.startOffset] || null);
+            const caret = document.createRange();
+            caret.selectNodeContents(paragraph);
+            caret.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(caret);
+            event.preventDefault();
+            return true;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!(e.target instanceof Element)) return;
+            const area = e.target.closest('.rich-editor-area');
+            if (area) insertParagraphAtEditorRoot(area, e);
+        }, true);
+
         function bindFreeTextEnterHandler(freeText) {
             if (!freeText || freeText.dataset.enterBound === 'true') return;
             freeText.dataset.enterBound = 'true';
@@ -2302,6 +2346,8 @@
                 activeDragState.wrapper.style.margin = '0';
                 activeDragState.wrapper.style.zIndex = '6';
                 activeDragState.wrapper.classList.add('table-free-positioned');
+                activeDragState.wrapper.dataset.tablePositionX = String(Math.round(nextX));
+                activeDragState.wrapper.dataset.tablePositionY = String(Math.round(nextY));
                 positionTableEditToolbar();
             } else if (activeDragState.mode === 'resize') {
                 const dx = e.clientX - activeDragState.startX;
@@ -3051,6 +3097,7 @@
                     <div class="a4-word-sheet a4-word-continuous"><div class="rich-doc-display">${formatDocContentForDisplay(pHtml)}</div></div>
                 </div>
             `).join('');
+            restoreMovedTablePositions(pagesStack);
         }
 
         async function clearCleanSection(secKey) {
