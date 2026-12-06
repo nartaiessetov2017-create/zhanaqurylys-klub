@@ -338,7 +338,7 @@
                         <i data-lucide="globe" class="w-4 h-4 text-sky-300"></i>
                         <span>Facebook парақша</span>
                     </button>
-                    <button type="button" onclick="syncAllFromSupabase(true)" title="Базадан жаңарту" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer bg-emerald-600/85 hover:bg-emerald-600 text-white shadow">
+                    <button id="btn-sync-from-supabase" type="button" onclick="syncAllFromSupabase(true)" title="Базадан жаңарту" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer bg-emerald-600/85 hover:bg-emerald-600 text-white shadow">
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Жаңарту</span>
                     </button>
@@ -1094,6 +1094,7 @@
         const SITE_PASS = '2026';
         const SITE_SESSION_KEY = 'zhanakurylys_site_access_v1';
         let isAdminMode = false;
+        let isSyncingFromSupabase = false;
 
         function handleSiteLogin(e) {
             e.preventDefault();
@@ -1485,19 +1486,47 @@
         }
 
         async function syncAllFromSupabase(showNotify = false) {
-            if (!sb) return;
+            if (isSyncingFromSupabase) return;
+            if (!sb) {
+                if (showNotify) showToast("Supabase базасына қосылу іске қосылмаған.");
+                return;
+            }
+
+            isSyncingFromSupabase = true;
+            const syncButton = document.getElementById('btn-sync-from-supabase');
+            const syncLabel = syncButton?.querySelector('span');
+            if (syncButton) syncButton.disabled = true;
+            if (syncLabel) syncLabel.textContent = 'Жүктелуде...';
+
             try {
-                const { data, error } = await sb.from('documents').select('*').order('created_at', { ascending: true });
-                let rows = data;
-                if (error) {
-                    const fallback = await sb.from('documents').select('*');
-                    if (fallback.error) {
-                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + fallback.error.message);
+                const pageSize = 5;
+                const rows = [];
+                let offset = 0;
+                let orderByCreatedAt = true;
+
+                while (true) {
+                    let query = sb.from('documents').select('id,category,title,content');
+                    if (orderByCreatedAt) {
+                        query = query.order('created_at', { ascending: true }).order('id', { ascending: true });
+                    }
+                    const { data, error } = await query.range(offset, offset + pageSize - 1);
+                    if (error) {
+                        if (orderByCreatedAt && offset === 0 && /created_at/i.test(error.message || '')) {
+                            orderByCreatedAt = false;
+                            continue;
+                        }
+                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + (error.message || 'белгісіз қате'));
                         return;
                     }
-                    rows = fallback.data;
+                    if (!Array.isArray(data)) {
+                        if (showNotify) showToast("Ортақ базадан алынған деректердің пішімі жарамсыз.");
+                        return;
+                    }
+
+                    rows.push(...data);
+                    if (data.length < pageSize) break;
+                    offset += data.length;
                 }
-                rows = rows || [];
 
    const mergedMap = new Map();
                 DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
@@ -1570,7 +1599,12 @@
                 if (showNotify) showToast("Барлық құжаттар ортақ базадан жаңартылды!");
             } catch (err) {
                 console.error("Синхрондау қатесі:", err);
-                if (showNotify) showToast("Базадан дерек алу кезінде қате шықты.");
+                const message = err && typeof err.message === 'string' ? err.message : String(err);
+                if (showNotify) showToast("Базадан дерек алу кезінде қате шықты: " + message);
+            } finally {
+                isSyncingFromSupabase = false;
+                if (syncButton) syncButton.disabled = false;
+                if (syncLabel) syncLabel.textContent = 'Жаңарту';
             }
         }
 
