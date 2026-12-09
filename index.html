@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Жаңақұрылыс ауылдық клубы коммуналдық мемлекеттік қазыналық кәсіпорны — Құжаттар мен Үйірмелер Базасы</title>
-    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=UMTKPqtE16-2welfcU27Qglhtv_BfFiknRB-oR3bx-2WdAK0ZZ-AFKPNtIeLUQOK-GK7nP6hEpCFmM0v9-G0afhOfMh71yEpxK-RhOBahOc" charset="UTF-8"></script><script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=VNFt1hUJq5S58RaGZwooI-huHSuRjwAKoBxrZE2266WS001Nzqsi2v7HlX0aKVub9bDSeGxfTDcktgke6rK-4qNm01wE7hs-TsLsExphT_Y" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=LbmaA3r2NjyYdOmQiCpjxlZqnfavW-uhUEsHd-ic6KXdklWeqqBM59990XszIFOhQC3O4qrNaXiKoNKHVfv10ZIgUSYmuMNJZ25CmwqTw88" charset="UTF-8"></script><script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=UMTKPqtE16-2welfcU27Qglhtv_BfFiknRB-oR3bx-2WdAK0ZZ-AFKPNtIeLUQOK-GK7nP6hEpCFmM0v9-G0afhOfMh71yEpxK-RhOBahOc" charset="UTF-8"></script><script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=VNFt1hUJq5S58RaGZwooI-huHSuRjwAKoBxrZE2266WS001Nzqsi2v7HlX0aKVub9bDSeGxfTDcktgke6rK-4qNm01wE7hs-TsLsExphT_Y" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
        const SUPABASE_URL = "https://jcffsuyihvsylujqxlzv.supabase.co";
        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjZmZzdXlpaHZzeWx1anF4bHp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk5NTQsImV4cCI6MjExMTk2NTk1NH0.gFxz0RhQywpQPzb1q2sPVDZ61S1ZoIbF6JK1fpDQLYU";
@@ -1373,20 +1373,17 @@
             if (!ensureAdminAccess()) return;
             const file = e.target.files[0];
             if (!file) return;
-            showToast("Клуб суреті ортақ базаға жүктелуде...");
-            const uploaded = await uploadFileToStorage(file, "facebook_banner");
+            showToast("Клуб суреті ықшамдалып, бұлтқа жүктелуде...");
+            const small = await compressImageBlob(file, 1800, 0.85);
+            const ext = small.type === 'image/jpeg' ? 'jpg' : ((file.name.split('.').pop() || 'png').toLowerCase());
+            const uploaded = await uploadFileToStorage(small, "facebook_banner", ext);
             if (!uploaded) return;
+            const payload = { title: 'Клубтың Facebook парақшасы', category: 'facebook_link', doc_date: new Date().toISOString().slice(0, 10), content: { url: currentFbUrl, photoUrl: uploaded.publicUrl } };
+            const { id, error } = await upsertDocument(currentFbRowId, payload);
+            if (error) { showToast("Сақтау қатесі: " + explainSupabaseError(error)); return; }
+            if (id) currentFbRowId = id;
             currentFbPhotoUrl = uploaded.publicUrl;
             applyFacebookPageUI();
-            const payload = { title: 'Клубтың Facebook парақшасы', category: 'facebook_link', doc_date: new Date().toISOString().slice(0, 10), content: { url: currentFbUrl, photoUrl: currentFbPhotoUrl } };
-            if (currentFbRowId) {
-                const { error } = await sb.from('documents').update(payload).eq('id', currentFbRowId);
-                if (error) { showToast("Сақтау қатесі: " + error.message); return; }
-            } else {
-                const { data, error } = await sb.from('documents').insert([payload]).select();
-                if (error) { showToast("Сақтау қатесі: " + error.message); return; }
-                if (data && data[0]) currentFbRowId = data[0].id;
-            }
             showToast("Клуб суреті сәтті жаңартылды!");
         }
 
@@ -1400,17 +1397,12 @@
             if (!ensureAdminAccess()) return;
             const newUrl = (document.getElementById('fb-url-input')?.value || '').trim();
             if (!newUrl) return;
+            const payload = { title: 'Клубтың Facebook парақшасы', category: 'facebook_link', doc_date: new Date().toISOString().slice(0, 10), content: { url: newUrl, photoUrl: currentFbPhotoUrl } };
+            const { id, error } = await upsertDocument(currentFbRowId, payload);
+            if (error) { showToast("Сақтау қатесі: " + explainSupabaseError(error)); return; }
+            if (id) currentFbRowId = id;
             currentFbUrl = newUrl;
             applyFacebookPageUI();
-            const payload = { title: 'Клубтың Facebook парақшасы', category: 'facebook_link', doc_date: new Date().toISOString().slice(0, 10), content: { url: newUrl, photoUrl: currentFbPhotoUrl } };
-            if (currentFbRowId) {
-                const { error } = await sb.from('documents').update(payload).eq('id', currentFbRowId);
-                if (error) { showToast("Сақтау қатесі: " + error.message); return; }
-            } else {
-                const { data, error } = await sb.from('documents').insert([payload]).select();
-                if (error) { showToast("Сақтау қатесі: " + error.message); return; }
-                if (data && data[0]) currentFbRowId = data[0].id;
-            }
             document.getElementById('fb-settings-form')?.classList.add('hidden');
             showToast("Facebook парақшасының сілтемесі ортақ базаға сақталды!");
         }
@@ -1430,6 +1422,7 @@
             const filePath = `${folder}/${safeName}`;
             const { error: uploadError } = await sb.storage.from(BUCKET_NAME).upload(filePath, file, {
                 contentType: resolveMimeType(file, ext),
+                cacheControl: '31536000',
                 upsert: true
             });
             if (uploadError) {
@@ -1451,37 +1444,194 @@
             const copy = { ...ev };
             delete copy.rawDocxBuffers;
             delete copy._supaRowId;
+            CLEAN_SECTIONS.forEach(s => { const pg = copy[`${s.key}_pages`]; if (Array.isArray(pg) && pg.length) delete copy[s.key]; });
             return copy;
+        }
+
+        // ---------- Жаңа көмекші функциялар (сурет ықшамдау, сенімді сақтау) ----------
+        function toIsoDate(value) {
+            const m = String(value || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+            if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function explainSupabaseError(err) {
+            const m = String((err && err.message) || err || '');
+            if (/statement timeout|canceling statement/i.test(m)) return 'Құжат тым ауыр (сурет өлшемі үлкен). Қайталап көріңіз. ' + m;
+            if (/row-level security|violates row-level|permission denied/i.test(m)) return 'Базаға жазуға рұқсат жоқ (Supabase RLS саясатын тексеріңіз). ' + m;
+            if (/payload too large|entity too large|413/i.test(m)) return 'Жіберілетін деректер тым үлкен. ' + m;
+            if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Интернет байланысы үзілді немесе сервер жауап бермеді. ' + m;
+            if (/jwt|token/i.test(m)) return 'Supabase кілті жарамсыз немесе мерзімі өткен. ' + m;
+            return m || 'белгісіз қате';
+        }
+
+        async function withRetry(fn, tries = 2) {
+            let last = null;
+            for (let i = 0; i < tries; i++) {
+                const res = await fn();
+                if (!res || !res.error) return res;
+                last = res;
+                if (!/fetch|network|timeout|502|503|504|load failed/i.test(String(res.error.message || ''))) break;
+                await new Promise(r => setTimeout(r, 700 * (i + 1)));
+            }
+            return last;
+        }
+
+        // Жолды жаңартады; егер жол жоқ болса (немесе жаңартуға рұқсат жоқ болса) жаңасын қосады.
+        async function upsertDocument(rowId, payload) {
+            if (!sb) return { error: { message: 'Supabase базасына қосылу іске қосылмаған' } };
+            if (rowId) {
+                const upd = await withRetry(() => sb.from('documents').update(payload).eq('id', rowId).select('id'));
+                if (upd && upd.error) return { error: upd.error };
+                if (upd && upd.data && upd.data.length) return { id: rowId };
+            }
+            const ins = await withRetry(() => sb.from('documents').insert([payload]).select('id'));
+            if (ins && ins.error) return { error: ins.error };
+            const newId = ins && ins.data && ins.data[0] ? ins.data[0].id : null;
+            if (rowId && newId) { sb.from('documents').delete().eq('id', rowId).then(() => {}, () => {}); }
+            return { id: newId };
+        }
+
+        async function mapLimit(items, limit, fn) {
+            const results = new Array(items.length);
+            let next = 0;
+            const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+                while (next < items.length) { const idx = next++; results[idx] = await fn(items[idx], idx); }
+            });
+            await Promise.all(workers);
+            return results;
+        }
+
+        async function dataUrlToBlob(dataUrl) {
+            const res = await fetch(dataUrl);
+            return await res.blob();
+        }
+
+        async function compressImageBlob(blob, maxSide = 2200, quality = 0.85) {
+            try {
+                if (!blob || /svg|gif/i.test(blob.type || '')) return blob;
+                const bmp = await createImageBitmap(blob);
+                const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+                const w = Math.max(1, Math.round(bmp.width * scale));
+                const h = Math.max(1, Math.round(bmp.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(bmp, 0, 0, w, h);
+                if (bmp.close) bmp.close();
+                const out = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+                return (out && out.size < blob.size) ? out : blob;
+            } catch (err) {
+                console.warn('Суретті ықшамдау мүмкін болмады:', err);
+                return blob;
+            }
+        }
+
+        // HTML ішіндегі base64 суреттерді Storage-ке жүктеп, орнына қысқа сілтеме қояды
+        async function externalizeHtmlImages(html, folder, ctx) {
+            ctx = ctx || { map: new Map() };
+            if (!html || typeof html !== 'string' || html.indexOf('data:image/') === -1) return html;
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const imgs = Array.from(tpl.content.querySelectorAll('img')).filter(i => /^data:image\//i.test(i.getAttribute('src') || ''));
+            if (!imgs.length) return html;
+            await mapLimit(imgs, 3, async img => {
+                const src = img.getAttribute('src');
+                if (src.length < 40000) return; // кішкентай суретті ішінде қалдырамыз
+                if (!ctx.map.has(src)) {
+                    ctx.map.set(src, (async () => {
+                        if (!ctx.notified) { ctx.notified = true; showToast('Суреттер ықшамдалып, бұлтқа жүктелуде...'); }
+                        const blob = await dataUrlToBlob(src);
+                        const small = await compressImageBlob(blob);
+                        const ext = small.type === 'image/jpeg' ? 'jpg' : ((small.type.split('/')[1] || 'png').replace('svg+xml', 'svg'));
+                        const up = await uploadFileToStorage(small, folder, ext);
+                        if (!up) { const e = new Error('Суретті бұлтқа жүктеу мүмкін болмады'); e.reported = true; throw e; }
+                        return up.publicUrl;
+                    })());
+                }
+                img.setAttribute('src', await ctx.map.get(src));
+            });
+            return tpl.innerHTML;
+        }
+
+        async function externalizeEventImages(ev) {
+            const ctx = { map: new Map() };
+            const folder = `images/event_${ev.id}`;
+            for (const s of CLEAN_SECTIONS) {
+                const key = s.key, pagesKey = `${s.key}_pages`;
+                if (Array.isArray(ev[pagesKey]) && ev[pagesKey].length) {
+                    ev[pagesKey] = await Promise.all(ev[pagesKey].map(h => externalizeHtmlImages(h, folder, ctx)));
+                    ev[key] = ev[pagesKey].join('<div style="page-break-before:always;"></div>');
+                } else if (typeof ev[key] === 'string' && ev[key]) {
+                    ev[key] = await externalizeHtmlImages(ev[key], folder, ctx);
+                }
+            }
+        }
+
+        // Word-қа экспорттағанда сыртқы сілтемелі суреттерді құжаттың ішіне енгізу
+        async function inlineRemoteImages(html) {
+            if (!html || !/<img\b[^>]*src=["']https?:/i.test(html)) return html;
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const imgs = Array.from(tpl.content.querySelectorAll('img')).filter(i => /^https?:\/\//i.test(i.getAttribute('src') || ''));
+            await mapLimit(imgs, 3, async img => {
+                try {
+                    const res = await fetch(img.getAttribute('src'));
+                    if (!res.ok) return;
+                    const blob = await res.blob();
+                    const dataUrl = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob); });
+                    img.setAttribute('src', dataUrl);
+                } catch (_) { /* сурет жүктелмесе сілтеме күйінде қалады */ }
+            });
+            return tpl.innerHTML;
+        }
+
+        // Басып шығару алдында суреттердің толық жүктелуін күту
+        function waitForImages(root, timeoutMs = 15000) {
+            const pending = Array.from(root.querySelectorAll('img')).filter(i => !i.complete);
+            if (!pending.length) return Promise.resolve();
+            return Promise.race([
+                Promise.all(pending.map(i => new Promise(res => { i.addEventListener('load', res, { once: true }); i.addEventListener('error', res, { once: true }); }))),
+                new Promise(res => setTimeout(res, timeoutMs))
+            ]);
         }
 
         async function saveEventToSupabase(ev) {
             if (!sb || !ev || !ensureAdminAccess()) return false;
-            const cleanObj = serializeEventForCloud(ev);
-            const payload = { title: ev.title, category: 'annual_event', doc_date: ev.date || new Date().toISOString().slice(0, 10), content: cleanObj };
-            if (ev._supaRowId) {
-                const { error } = await sb.from('documents').update(payload).eq('id', ev._supaRowId);
-                if (error) { console.error("Event update қатесі:", error); showToast("Базаға жаңарту қатесі: " + error.message); return false; }
-            } else {
-                const { data, error } = await sb.from('documents').insert([payload]).select();
-                if (error) { console.error("Event insert қатесі:", error); showToast("Базаға сақтау қатесі: " + error.message); return false; }
-                if (data && data[0]) ev._supaRowId = data[0].id;
+            try {
+                await externalizeEventImages(ev);
+            } catch (err) {
+                console.error('Сурет жүктеу қатесі:', err);
+                if (!err.reported) showToast('Суретті жүктеу қатесі: ' + explainSupabaseError(err));
+                return false;
             }
+            const payload = { title: ev.title, category: 'annual_event', doc_date: toIsoDate(ev.date), content: serializeEventForCloud(ev) };
+            const { id, error } = await upsertDocument(ev._supaRowId, payload);
+            if (error) {
+                console.error('Event сақтау қатесі:', error);
+                showToast('Базаға сақтау қатесі: ' + explainSupabaseError(error));
+                return false;
+            }
+            if (id) ev._supaRowId = id;
             return true;
         }
 
         async function saveMtbPassportToSupabase(html) {
             if (!ensureAdminAccess()) return false;
-            currentMtbHtml = html;
-            if (!sb) return true;
-            const payload = { title: 'МТБ - Негізгі паспорт', category: 'mtb_passport', doc_date: new Date().toISOString().slice(0, 10), content: { html } };
-            if (currentMtbRowId) {
-                const { error } = await sb.from('documents').update(payload).eq('id', currentMtbRowId);
-                if (error) { showToast("МТБ сақтау қатесі: " + error.message); return false; }
-            } else {
-                const { data, error } = await sb.from('documents').insert([payload]).select();
-                if (error) { showToast("МТБ сақтау қатесі: " + error.message); return false; }
-                if (data && data[0]) currentMtbRowId = data[0].id;
+            if (!sb) { currentMtbHtml = html; return true; }
+            try {
+                html = await externalizeHtmlImages(html, 'images/mtb', { map: new Map() });
+            } catch (err) {
+                if (!err.reported) showToast('Суретті жүктеу қатесі: ' + explainSupabaseError(err));
+                return false;
             }
+            const payload = { title: 'МТБ - Негізгі паспорт', category: 'mtb_passport', doc_date: new Date().toISOString().slice(0, 10), content: { html } };
+            const { id, error } = await upsertDocument(currentMtbRowId, payload);
+            if (error) { showToast('МТБ сақтау қатесі: ' + explainSupabaseError(error)); return false; }
+            if (id) currentMtbRowId = id;
+            currentMtbHtml = html;
             return true;
         }
 
@@ -1499,7 +1649,7 @@
             if (syncLabel) syncLabel.textContent = 'Жүктелуде...';
 
             try {
-                const pageSize = 5;
+                let pageSize = 200;
                 const rows = [];
                 let offset = 0;
                 let orderByCreatedAt = true;
@@ -1511,11 +1661,16 @@
                     }
                     const { data, error } = await query.range(offset, offset + pageSize - 1);
                     if (error) {
-                        if (orderByCreatedAt && offset === 0 && /created_at/i.test(error.message || '')) {
+                        const errMsg = String(error.message || '');
+                        if (orderByCreatedAt && offset === 0 && /created_at/i.test(errMsg)) {
                             orderByCreatedAt = false;
                             continue;
                         }
-                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + (error.message || 'белгісіз қате'));
+                        if (pageSize > 5 && /timeout|canceling statement|too large|failed to fetch/i.test(errMsg)) {
+                            pageSize = 5;
+                            continue;
+                        }
+                        if (showNotify) showToast("Ортақ базамен байланысу қатесі: " + explainSupabaseError(error));
                         return;
                     }
                     if (!Array.isArray(data)) {
@@ -1528,7 +1683,7 @@
                     offset += data.length;
                 }
 
-   const mergedMap = new Map();
+                const mergedMap = new Map();
                 DEFAULT_EVENTS.forEach(defEv => mergedMap.set(Number(defEv.id), { ...defEv, originalTitle: defEv.title }));
                 rows.filter(r => r.category === 'annual_event' || r.category === 'annual-plan').forEach(row => {
                     const c = row.content || {};
@@ -1539,6 +1694,10 @@
                     }
                 });
                 eventsData = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
+                eventsData.forEach(ev => CLEAN_SECTIONS.forEach(s => {
+                    const pg = ev[`${s.key}_pages`];
+                    if (!ev[s.key] && Array.isArray(pg) && pg.length) ev[s.key] = pg.join('<div style="page-break-before:always;"></div>');
+                }));
 
                 const mtbRows = rows.filter(r => r.category === 'mtb_passport');
                 if (mtbRows.length > 0) {
@@ -2982,7 +3141,7 @@
             document.body.classList.add('printing-active');
             const cleanupPrint = () => { document.body.classList.remove('printing-active'); printArea.innerHTML = ''; window.removeEventListener('afterprint', cleanupPrint); };
             window.addEventListener('afterprint', cleanupPrint);
-            requestAnimationFrame(() => setTimeout(() => window.print(), 120));
+            waitForImages(printArea).then(() => requestAnimationFrame(() => setTimeout(() => window.print(), 120)));
         }
 
         function printCleanSection(secKey) {
@@ -3538,7 +3697,8 @@
             downloadWordHtml(parts.join('<br clear="all" style="page-break-before:always">'), `Құжаттар_${ev.date}.doc`, false);
         }
 
-        function downloadWordHtml(innerHtml, filename, isLandscape = false) {
+        async function downloadWordHtml(innerHtml, filename, isLandscape = false) {
+            innerHtml = await inlineRemoteImages(innerHtml);
             const cleanBody = sanitizeHtmlForWordExport(innerHtml);
             const pageCss = isLandscape
                 ? '@page Section1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.2cm 1.2cm 1.2cm 1.2cm; } div.Section1 { page: Section1; }'
@@ -4466,6 +4626,9 @@
         }
 
         function getCollectedInfoPages() {
+            if (Array.isArray(infoCollectionOverridePages) && infoCollectionOverridePages.length) {
+                return infoCollectionOverridePages.map(html => formatDocContentForDisplay(html));
+            }
             const pages = [];
             QUARTERS_META.forEach(q => {
                 q.months.forEach(monthName => {
@@ -4567,7 +4730,7 @@
                     html = sanitizeRichHtml(await file.text());
                 }
                 const pages = [html];
-                await saveInfoCollectionPages(pages);
+                if (!(await saveInfoCollectionPages(pages))) return;
                 renderInfoCollection();
                 showToast(`«${file.name}» Мәліметтер жинағына жүктелді.`);
             } catch (err) {
@@ -4660,32 +4823,33 @@
 
         async function saveInfoCollectionEdit() {
             if (!ensureAdminAccess()) return;
-            await saveInfoCollectionPages(collectInfoCollectionEditorPages());
+            if (!(await saveInfoCollectionPages(collectInfoCollectionEditorPages()))) return;
             cancelInfoCollectionEdit();
             renderInfoCollection();
             showToast("Мәліметтер жинағы сақталды.");
         }
 
         async function saveInfoCollectionPages(pages) {
-            if (!ensureAdminAccess()) return;
-            const cleanPages = (pages || []).filter(p => p && p.trim());
+            if (!ensureAdminAccess()) return false;
+            let cleanPages = (pages || []).filter(p => p && p.trim());
+            try {
+                const ctx = { map: new Map() };
+                cleanPages = await Promise.all(cleanPages.map(p => externalizeHtmlImages(p, 'images/info_collection', ctx)));
+            } catch (err) {
+                if (!err.reported) showToast('Суретті жүктеу қатесі: ' + explainSupabaseError(err));
+                return false;
+            }
             const payload = {
                 title: 'Мәліметтер жинағы',
                 category: 'info_collection',
                 doc_date: new Date().toISOString().slice(0, 10),
                 content: { pages: cleanPages }
             };
-            let error = null;
-            if (infoCollectionRowId) {
-                const result = await sb.from('documents').update(payload).eq('id', String(infoCollectionRowId));
-                error = result.error;
-            } else {
-                const result = await sb.from('documents').insert([payload]).select();
-                error = result.error;
-                if (!error && result.data?.[0]) infoCollectionRowId = result.data[0].id;
-            }
-            if (error) { showToast("Мәліметтер жинағын сақтау қатесі: " + error.message); return; }
+            const { id, error } = await upsertDocument(infoCollectionRowId, payload);
+            if (error) { showToast("Мәліметтер жинағын сақтау қатесі: " + explainSupabaseError(error)); return false; }
+            if (id) infoCollectionRowId = id;
             infoCollectionOverridePages = cleanPages;
+            return true;
         }
 
         async function clearInfoCollection() {
