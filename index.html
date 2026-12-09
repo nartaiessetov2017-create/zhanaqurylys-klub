@@ -342,6 +342,10 @@
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Жаңарту</span>
                     </button>
+                    <button id="btn-optimize-db" type="button" onclick="optimizeDatabaseImages()" title="Базадағы ескі ауыр суреттерді бұлтқа көшіріп, құжаттарды жеңілдету" class="admin-only flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white shadow">
+                        <i data-lucide="zap" class="w-4 h-4"></i>
+                        <span>Базаны жеңілдету</span>
+                    </button>
                     <button id="btn-open-admin-login" type="button" onclick="openAdminLoginModal()" title="Өзгерту үшін әкімші ретінде кіру" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition cursor-pointer bg-amber-500 hover:bg-amber-400 text-brand-tealDark shadow">
                         <i data-lucide="shield" class="w-4 h-4"></i>
                         <span>Әкімші кіруі</span>
@@ -1556,8 +1560,8 @@
             return tpl.innerHTML;
         }
 
-        async function externalizeEventImages(ev) {
-            const ctx = { map: new Map() };
+        async function externalizeEventImages(ev, silent = false) {
+            const ctx = { map: new Map(), notified: !!silent };
             const folder = `images/event_${ev.id}`;
             for (const s of CLEAN_SECTIONS) {
                 const key = s.key, pagesKey = `${s.key}_pages`;
@@ -1633,6 +1637,71 @@
             if (id) currentMtbRowId = id;
             currentMtbHtml = html;
             return true;
+        }
+
+        // ---------- Базадағы барлық ескі құжаттарды жеңілдету (бір реттік) ----------
+        let isOptimizingDb = false;
+
+        async function optimizeDatabaseImages() {
+            if (!ensureAdminAccess() || isOptimizingDb) return;
+            if (!confirm('Базадағы барлық құжаттардағы ауыр суреттер ықшамдалып, бұлтқа (Storage) көшіріледі. Бұл бірнеше минут алуы мүмкін, бет жабылмауы керек. Бастаймыз ба?')) return;
+            isOptimizingDb = true;
+            const btn = document.getElementById('btn-optimize-db');
+            const label = btn ? btn.querySelector('span') : null;
+            const setLabel = text => { if (label) label.textContent = text; };
+            if (btn) btn.disabled = true;
+            let changed = 0, skipped = 0, savedChars = 0;
+            const failed = [];
+            let total = 0;
+            try {
+                setLabel('Тізім алынуда...');
+                const listRes = await withRetry(() => sb.from('documents').select('id,category,title').in('category', ['annual_event', 'annual-plan', 'mtb_passport', 'info_collection']));
+                if (listRes.error) { showToast('Тізімді алу қатесі: ' + explainSupabaseError(listRes.error)); return; }
+                const list = listRes.data || [];
+                total = list.length;
+                for (let i = 0; i < list.length; i++) {
+                    const row = list[i];
+                    setLabel(`Жеңілдету ${i + 1}/${list.length}`);
+                    try {
+                        const got = await withRetry(() => sb.from('documents').select('content').eq('id', row.id).single());
+                        if (got.error) throw got.error;
+                        let content = got.data.content || {};
+                        const before = JSON.stringify(content);
+                        const silentCtx = () => ({ map: new Map(), notified: true });
+                        if (row.category === 'mtb_passport') {
+                            if (content.html) content = { ...content, html: await externalizeHtmlImages(content.html, 'images/mtb', silentCtx()) };
+                        } else if (row.category === 'info_collection') {
+                            if (Array.isArray(content.pages)) {
+                                const ctx = silentCtx();
+                                content = { ...content, pages: await Promise.all(content.pages.map(h => externalizeHtmlImages(h, 'images/info_collection', ctx))) };
+                            }
+                        } else {
+                            const ev = { ...content };
+                            if (!ev.id) ev.id = row.id;
+                            await externalizeEventImages(ev, true);
+                            content = serializeEventForCloud(ev);
+                        }
+                        const after = JSON.stringify(content);
+                        if (after.length >= before.length * 0.98) { skipped++; continue; }
+                        const upd = await withRetry(() => sb.from('documents').update({ content }).eq('id', row.id).select('id'));
+                        if (upd.error) throw upd.error;
+                        if (!upd.data || !upd.data.length) throw new Error('жаңартуға рұқсат жоқ (RLS саясатын тексеріңіз)');
+                        changed++;
+                        savedChars += before.length - after.length;
+                    } catch (err) {
+                        console.error('Жеңілдету қатесі:', row, err);
+                        failed.push(`${row.title || row.id}: ${explainSupabaseError(err)}`);
+                    }
+                }
+            } finally {
+                isOptimizingDb = false;
+                if (btn) btn.disabled = false;
+                setLabel('Базаны жеңілдету');
+            }
+            const mb = (savedChars / 1048576).toFixed(1);
+            showToast(`Дайын: ${changed} құжат жеңілдетілді (шамамен ${mb} МБ азайды), ${skipped} құжат өзгеріссіз, ${failed.length} қате.`);
+            if (failed.length) alert('Мына құжаттарды жеңілдету мүмкін болмады:\n\n' + failed.slice(0, 15).join('\n') + (failed.length > 15 ? `\n... және тағы ${failed.length - 15}` : '') + '\n\nМүмкін себеп: Supabase уақыт шегі. Қайталап көріңіз.');
+            await syncAllFromSupabase(true);
         }
 
         async function syncAllFromSupabase(showNotify = false) {
